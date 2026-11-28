@@ -1,0 +1,155 @@
+/**
+ * Host half of the Task Board bundle.
+ *
+ * The session event feed is reduced per session, the summary scheduler owns
+ * one in-flight LM request per session, and three exact Web routes expose the
+ * board. The plugin never appends to a session log: `session/event` is read
+ * only, so a plugin record can never make another reader's log invalid.
+ */
+
+import { ROUTES, VERSION } from './lib/constants.js'
+import { createRoutes } from './lib/http/routes.js'
+import { createSummaryPersistence } from './lib/persistence.js'
+import { createTaskStore } from './lib/store.js'
+import { restorePersistedSessions } from './lib/restore.js'
+import { createSummaryScheduler } from './lib/summary/scheduler.js'
+import { createSummaryService } from './lib/summary/service.js'
+
+export const name = 'task-board'
+export const inject = ['webServer', 'sessions', 'llm']
+
+function loggerOf(ctx) {
+  const logger = ctx.logger
+  return {
+    warn: (message) => {
+      try {
+        logger?.warn?.(message)
+      } catch {
+        // Logging must never break event delivery.
+      }
+    },
+  }
+}
+
+function safeGet(ctx, key) {
+  try {
+    return ctx.get(key)
+  } catch {
+    return undefined
+  }
+}
+
+export function apply(ctx) {
+  const logger = loggerOf(ctx)
+  const store = createTaskStore()
+  const persistence = createSummaryPersistence({ logger })
+  const summarize = createSummaryService({ ctx, logger })
+  const scheduler = createSummaryScheduler({
+    summarize,
+    getSnapshot: (sessionId) => store.getSnapshot(sessionId),
+    getFacts: (sessionId) => store.getFacts(sessionId),
+    onStatus: (sessionId, status) => store.setSummaryStatus(sessionId, status),
+    onSummary: (sessionId, summary) => {
+      const previous = store.getSummary(sessionId).current
+      store.setSummary(sessionId, summary)
+      void persistence.record(sessionId, summary, previous).catch(() => {})
+    },
+    onError: (sessionId, code) => logger.warn(`task-board: summary error for ${sessionId} (${code})`),
+  })
+  const routes = createRoutes({
+    store,
+    scheduler,
+    version: VERSION,
+    logger,
+    getConnection: () => safeGet(ctx, 'connection'),
+  })
+  const restoreController = new AbortController()
+  let disposed = false
+
+  function ingest(session) {
+    try {
+      store.ingestSession(session)
+    } catch (error) {
+      logger.warn(`task-board: session ingest failed (${error?.code ?? 'unknown'})`)
+    }
+  }
+
+  ctx.effect(() => {
+    const disposers = []
+    try {
+      disposers.push(ctx.webServer.register({ kind: 'exact', path: ROUTES.state, handler: routes.state }))
+      disposers.push(ctx.webServer.register({ kind: 'exact', path: ROUTES.events, handler: routes.events }))
+      disposers.push(ctx.webServer.register({ kind: 'exact', path: ROUTES.summary, handler: routes.summary }))
+    } catch (error) {
+      for (const dispose of disposers) dispose()
+      routes.dispose()
+      throw error
+    }
+    const offCreated = ctx.on('session/created', (session) => {
+      ingest(session)
+    })
+    const offEvent = ctx.on('session/event', (session, event) => {
+      try {
+        const classification = store.handleEvent(session, event)
+        if (classification !== null && classification !== undefined) {
+          scheduler.note(String(session.id), classification)
+        }
+      } catch (error) {
+        logger.warn(`task-board: event handling failed (${error?.code ?? 'unknown'})`)
+      }
+    })
+    const offDisposed = ctx.on('session/disposed', (session) => {
+      scheduler.cancel(String(session.id))
+      try {
+        store.handleDisposed(session)
+      } catch (error) {
+        logger.warn(`task-board: disposal handling failed (${error?.code ?? 'unknown'})`)
+      }
+    })
+
+    for (const session of safeList(ctx)) ingest(session)
+
+    void (async () => {
+      try {
+        const records = await persistence.init()
+        if (disposed) return
+        store.seedSummaries(records)
+        await restorePersistedSessions({
+          ctx,
+          store,
+          logger,
+          signal: restoreController.signal,
+        })
+      } catch (error) {
+        logger.warn(`task-board: restore failed (${error?.code ?? 'unknown'})`)
+      }
+    })()
+
+    return () => {
+      disposed = true
+      restoreController.abort()
+      scheduler.dispose()
+      for (const dispose of disposers) {
+        try {
+          dispose()
+        } catch {
+          // A carrier may have already removed its route.
+        }
+      }
+      routes.dispose()
+      store.clear()
+      offCreated?.()
+      offEvent?.()
+      offDisposed?.()
+      void persistence.dispose().catch(() => {})
+    }
+  }, 'task-board: lifecycle')
+}
+
+function safeList(ctx) {
+  try {
+    return ctx.sessions.list()
+  } catch (error) {
+    return []
+  }
+}
