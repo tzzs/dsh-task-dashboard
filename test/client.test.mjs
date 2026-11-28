@@ -262,6 +262,36 @@ test('the stylesheet uses DSH theme variables and no literal colors', () => {
   assert.match(CSS, /grid-template-columns:\s*1fr/)
 })
 
+function cssRule(selector) {
+  const start = CSS.indexOf(selector + '{')
+  if (start < 0) return ''
+  const end = CSS.indexOf('}', start)
+  return CSS.slice(start + selector.length + 1, end)
+}
+
+test('spacing tokens keep cards content-sized with flow actions and full bottom padding', () => {
+  const page = cssRule('.tb-page')
+  assert.match(page, /--tb-space-1:\s*4px/)
+  assert.match(page, /--tb-space-2:\s*8px/)
+  assert.match(page, /--tb-space-3:\s*12px/)
+  assert.match(page, /--tb-space-4:\s*16px/)
+
+  const body = cssRule('.tb-columnBody')
+  assert.match(body, /gap:var\(--tb-space-3\)/)
+  assert.match(body, /padding:var\(--tb-space-3\)/)
+
+  const card = cssRule('.tb-card')
+  assert.match(card, /padding:var\(--tb-space-3\)/)
+  assert.match(card, /gap:var\(--tb-space-2\)/)
+  assert.match(card, /flex:0 0 auto/)
+  assert.doesNotMatch(card, /overflow:hidden/)
+
+  const actions = cssRule('.tb-cardActions')
+  assert.match(actions, /padding-top:var\(--tb-space-1\)/)
+  assert.doesNotMatch(actions, /position:\s*absolute/)
+  assert.doesNotMatch(actions, /margin[^;]*:\s*-/)
+})
+
 test('both locales name every board state and summary status', () => {
   for (const dictionary of [zh, en]) {
     for (const state of STATE_ORDER) assert.equal(typeof dictionary['state.' + state], 'string')
