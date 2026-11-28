@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. Release Please updates this file.
 
+## [0.2.3](https://github.com/tzzs/dsh-task-board/compare/v0.2.2...v0.2.3) (2026-11-28)
+
+
+### Bug Fixes
+
+* **pkg:** guard the [@tanzz](https://github.com/tanzz) package scope with a test ([#9](https://github.com/tzzs/dsh-task-board/issues/9)) ([0a02c2e](https://github.com/tzzs/dsh-task-board/commit/0a02c2e80dac134a19d9876ae9eb9f447c7690b2))
+
 ## [0.2.2](https://github.com/tzzs/dsh-task-board/compare/v0.2.1...v0.2.2) (2026-11-28)
 
 
