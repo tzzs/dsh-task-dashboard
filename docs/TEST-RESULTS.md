@@ -18,9 +18,9 @@ npm run package:check
 Results:
 
 - `npm run typecheck`: 31 files, no syntax errors.
-- `npm test`: `126` tests, `126` passed, `0` failed.
+- `npm test`: `127` tests, `127` passed, `0` failed.
 - `npm run test:client`: `18` tests, `18` passed, `0` failed. The client tests load the shipped `client.js` in a Node VM with a fake module loader, React, fetch, and EventSource.
-- `npm run check`: typecheck plus `126` tests, all passed.
+- `npm run check`: typecheck plus `127` tests, all passed.
 - `npm run release:check`: release manifest, lockfile, package metadata, and packed file whitelist are consistent.
 - `npm run package:check`: npm pack contents are clean.
 
@@ -37,7 +37,7 @@ npm run release:check
 npm run package:check
 ```
 
-Result: `126` tests, `126` passed, `0` failed. The release and package checks also passed.
+Result: `127` tests, `127` passed, `0` failed. The release and package checks also passed.
 
 The first WSL run exposed one test that assumed Windows path semantics for `DSH_HOME`. The product code was correct; the assertion was not portable. The test now resolves the configured path with `node:path` on the host platform. The rerun above is the fixed result.
 
@@ -55,6 +55,7 @@ The first WSL run exposed one test that assumed Windows path semantics for `DSH_
 - HTTP and SSE: state, request fence, method checks, body limits, summary validation, snapshot and delta frames, reconnect, client cap, heartbeat, broken-client isolation.
 - Client: five columns, search across all required fields, summary states, old-summary retention, manual retry, open-session wiring, locale parity, theme variables, long text.
 - Host: route registration, live session ingest, event forwarding, archive events, cleanup.
+- Release metadata: package scope, lockfile, bundle patch, and client id stay on `@tanzz`.
 - Regression coverage for the pre-merge review: JSON-quoted, Basic, CLI, and AWS-style secrets; cancelled summary terminal status; disposed mid-turn; archive state; summary record sequence guard; resolved last-error clearing; manual regeneration; stale-summary hint; refresh-vs-SSE merge; SSE buffer cap; truncated-prefix title and goal.
 
 ## Not automated
