@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. Release Please updates this file.
 
+## [0.2.1](https://github.com/tzzs/dsh-task-board/compare/v0.2.0...v0.2.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* **ci:** publish from the release workflow ([#4](https://github.com/tzzs/dsh-task-board/issues/4)) ([9724273](https://github.com/tzzs/dsh-task-board/commit/97242736912dd072cf24f9b12f770315eba345b4))
+
 ## [0.2.0](https://github.com/tzzs/dsh-task-board/compare/v0.1.0...v0.2.0) (2026-11-28)
 
 

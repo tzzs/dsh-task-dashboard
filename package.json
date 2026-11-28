@@ -1,6 +1,6 @@
 {
   "name": "@tzzs/dsh-task-board",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Multi-session Task Board for DeepSeek Harness with LM semantic summaries",
   "type": "module",
   "main": "index.js",
