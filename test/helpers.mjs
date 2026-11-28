@@ -124,11 +124,16 @@ export function fakeLlm(options = {}) {
             if (options.streamError) throw options.streamError
             if (options.waitForAbort === true) {
               await new Promise((resolve, reject) => {
+                const keepAlive = setTimeout(() => {}, 10_000)
+                const fail = (reason) => {
+                  clearTimeout(keepAlive)
+                  reject(reason)
+                }
                 if (signal?.aborted) {
-                  reject(signal.reason)
+                  fail(signal.reason)
                   return
                 }
-                signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
+                signal?.addEventListener('abort', () => fail(signal.reason), { once: true })
               })
             } else if (options.delayMs !== undefined) {
               await new Promise((resolve, reject) => {

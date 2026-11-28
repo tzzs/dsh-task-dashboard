@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: '@local/dsh-task-board',
+  id: '@tzzs/dsh-task-board',
   factory(require) {
     const React = require('react');
     const { useCallback, useEffect, useMemo, useRef, useState } = React;
@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
       (child) => child !== null && child !== undefined && child !== false && child !== true,
     ));
 
-    const PACKAGE_ID = '@local/dsh-task-board';
+    const PACKAGE_ID = '@tzzs/dsh-task-board';
     const NS = 'task-board';
     const STATE_ROUTE = '/task-board/state';
     const EVENTS_ROUTE = '/task-board/events';
