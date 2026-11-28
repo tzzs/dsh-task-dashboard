@@ -1,5 +1,5 @@
 {
-  "name": "@local/dsh-task-board",
+  "name": "@tzzs/dsh-task-board",
   "version": "0.1.0",
   "description": "Multi-session Task Board for DeepSeek Harness with LM semantic summaries",
   "type": "module",
@@ -19,13 +19,19 @@
     "cordis.patch.yml",
     "README.md",
     "README.zh.md",
-    "LICENSE"
+    "LICENSE",
+    "CHANGELOG.md"
   ],
   "scripts": {
+    "build": "npm run typecheck",
+    "typecheck": "node scripts/typecheck.mjs",
     "test": "node --test test/*.test.mjs",
     "test:client": "node --test test/client.test.mjs",
     "sync-locale": "node scripts/sync-locale.mjs",
-    "check": "node --check index.js && node --check client.js && node --test test/*.test.mjs"
+    "check": "npm run typecheck && npm test",
+    "release:check": "node scripts/check-release.mjs",
+    "package:check": "node scripts/check-package.mjs",
+    "prepack": "npm run build"
   },
   "engines": {
     "node": ">=20"
@@ -35,9 +41,23 @@
     "dsh",
     "plugin",
     "task-board",
-    "kanban"
+    "kanban",
+    "lm-summary"
   ],
   "license": "MIT",
+  "author": "tzzs",
+  "homepage": "https://github.com/tzzs/dsh-task-board#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tzzs/dsh-task-board.git"
+  },
+  "bugs": {
+    "url": "https://github.com/tzzs/dsh-task-board/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
