@@ -39,6 +39,7 @@ Unknown events, plugin records, and event types outside this table advance `last
 
 | Priority | Condition | State | Reason code |
 | --- | --- | --- | --- |
+| 1 | Session is archived | `ended` | `archived` |
 | 1 | History could not be read | `attention` | `history_unavailable` |
 | 1 | Latest turn ended `error` | `attention` | `turn_error` |
 | 1 | Latest turn ended `blocked` | `attention` | `turn_blocked` |
@@ -55,6 +56,8 @@ Unknown events, plugin records, and event types outside this table advance `last
 | 5 | No turn yet | `continuable` | `empty` |
 
 `turn/end` does not settle jobs. `job/settled` may arrive after it. A job with no settlement keeps `settled: false` and `status: "running"`. The client shows "status incomplete" when that job belongs to a task whose turn is no longer active. A missing settlement is never treated as completion.
+
+The latest settled job outcome drives the `job_failed` attention state. An earlier failed job remains visible in the job list and in the model input, but a later successful settlement returns the task to its turn-derived state. A tool or turn error is cleared when the same family succeeds: a later successful tool result, a new turn start, or a later completed or killed job.
 
 ## 4. TaskSnapshot
 
@@ -138,6 +141,8 @@ The model must return strict JSON with exactly `headline`, `progress`, `currentA
 
 ## 6. HTTP
 
+Every route calls `connection.requestRejection` before doing work. Connection is a required service; if it is missing, the route returns 503. Methods and content types are checked, and replies never include internal error detail.
+
 ### GET `/task-board/state`
 
 ```json
@@ -181,7 +186,7 @@ Errors use `{ "ok": false, "error": { "code": "..." } }` with codes `bad-request
 | `summary` | `{ type, sessionId, semanticSummary, summaryStatus }` |
 | `remove` | `{ type, sessionId }` |
 
-A heartbeat comment `: ping` is written every 20 seconds. Concurrent clients are capped at 20. The route runs the Connection request fence before opening the stream.
+A heartbeat comment `: ping` is written every 20 seconds. Concurrent clients are capped at 20. A client whose response buffer exceeds 1 MB is closed instead of buffered without bound. The route runs the Connection request fence before opening the stream.
 
 ## 7. Persistence file
 

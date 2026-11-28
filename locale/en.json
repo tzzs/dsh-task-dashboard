@@ -51,6 +51,7 @@
   "reason.turn_completed": "Turn {turn} completed",
   "reason.empty": "Not started",
   "reason.history_unavailable": "History unavailable",
+  "reason.archived": "Archived",
   "reason.generic": "Unknown state",
   "meta.project": "Project",
   "meta.agent": "Agent",

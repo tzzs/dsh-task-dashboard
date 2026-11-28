@@ -106,8 +106,8 @@ test('an ignorable plugin summary record is folded without scheduling a task eve
   }
   const classification = store.handleEvent(session, record)
   assert.deepEqual(classification, { relevant: false, important: false })
-  assert.deepEqual(deltas.map((delta) => delta.type), ['summary'])
-  assert.equal(deltas[0].semanticSummary.headline, 'from-record')
+  assert.deepEqual(deltas.map((delta) => delta.type), ['patch', 'summary'])
+  assert.equal(deltas.at(-1).semanticSummary.headline, 'from-record')
 })
 
 test('a disposed session stays visible as restored; an empty session is removed', () => {
@@ -212,4 +212,100 @@ test('a tool error publishes a result patch with the failed tool identity', () =
   assert.equal(deltas.at(-1).type, 'patch')
   assert.equal(deltas.at(-1).patch.lastTool.ok, false)
   assert.equal(deltas.at(-1).patch.lastTool.name, 'bash')
+})
+
+test('disposing a session mid-turn clears the phantom tool and marks the turn interrupted', () => {
+  const event = eventFactory()
+  const store = createTaskStore({ now: () => 5_000 })
+  const session = fakeSession('session-alpha', [
+    event('turn/start', { turn: 1 }),
+    event('tool/call', { turn: 1, step: 1, callId: 'c1', name: 'bash', arguments: '{"command":"sleep 60"}' }),
+  ])
+  store.ingestSession(session)
+  store.handleDisposed(session)
+  const snapshot = store.getSnapshot('session-alpha')
+  assert.equal(snapshot.state, 'attention')
+  assert.equal(snapshot.stateReason.code, 'turn_interrupted')
+  assert.equal(snapshot.currentTool, null)
+  assert.equal(snapshot.live, false)
+})
+
+test('a final summary is needed only when the last summary is behind the facts', () => {
+  const event = eventFactory()
+  const store = createTaskStore({ now: () => 5_000 })
+  const session = fakeSession('session-alpha', [
+    event('turn/start', { turn: 1 }),
+    event('turn/end', { turn: 1, reason: { kind: 'completed' } }),
+  ])
+  store.ingestSession(session)
+  assert.equal(store.needsFinalSummary('session-alpha'), true)
+  store.setSummary('session-alpha', {
+    headline: 'done', progress: 'done', currentAction: 'done', risk: null, nextStep: null,
+    confidence: 'high', generatedAt: 2_000, basedOnEventSeq: 1,
+  })
+  assert.equal(store.needsFinalSummary('session-alpha'), false)
+  store.handleEvent(session, event('assistant/message', {
+    turn: 1, step: 1, stream: [],
+    message: { role: 'assistant', content: [{ type: 'text', text: 'more' }], source: { kind: 'model', provider: 'x', model: 'y' } },
+  }))
+  assert.equal(store.needsFinalSummary('session-alpha'), true)
+})
+
+test('an archived session is ended regardless of its last turn', () => {
+  const event = eventFactory()
+  const store = createTaskStore({ now: () => 5_000, isArchived: (id) => id === 'session-alpha' })
+  store.ingestSession(fakeSession('session-alpha', [event('turn/start', { turn: 1 })]))
+  assert.equal(store.getSnapshot('session-alpha').state, 'ended')
+  assert.equal(store.getSnapshot('session-alpha').stateReason.code, 'archived')
+  store.setArchived('session-alpha', false)
+  assert.equal(store.getSnapshot('session-alpha').state, 'running')
+  store.setArchived('session-alpha', true)
+  assert.equal(store.getSnapshot('session-alpha').state, 'ended')
+})
+
+test('a summary record runs through the sequence guard and cannot regress a newer task', () => {
+  const event = eventFactory()
+  const store = createTaskStore({ now: () => 5_000 })
+  const session = fakeSession('session-alpha', [
+    event('turn/start', { turn: 1 }),
+    event('turn/end', { turn: 1, reason: { kind: 'completed' } }),
+  ])
+  store.ingestSession(session)
+  const record = {
+    type: 'plugin:task-board/summary', seq: 9, time: 9_000, ignorable: true,
+    data: { version: 1, current: summary('from-record'), previous: null },
+  }
+  store.handleEvent(session, record)
+  assert.equal(store.getFacts('session-alpha').lastEventSeq, 9)
+  const ignore = store.handleEvent(session, { type: 'turn/start', seq: 2, time: 2_000, data: { turn: 2 } })
+  assert.equal(ignore, null)
+  assert.equal(store.getSnapshot('session-alpha').state, 'continuable')
+  const duplicate = store.handleEvent(session, { ...record, data: { version: 1, current: summary('newer'), previous: null } })
+  assert.equal(duplicate, null)
+  assert.equal(store.getSummary('session-alpha').current.headline, 'from-record')
+})
+
+test('a truncated restore keeps the title and goal from the dropped prefix', () => {
+  const event = eventFactory()
+  const events = [
+    event('session/title', { title: 'Long task', messageSeqs: [], source: { kind: 'fallback' } }),
+    event('user/message', userMessage('earliest goal')),
+    event('turn/start', { turn: 1 }),
+    event('turn/end', { turn: 1, reason: { kind: 'completed' } }),
+  ]
+  const store = createTaskStore({ now: () => 5_000, maxRestoreEvents: 2 })
+  const snapshot = store.ingestLog(header(), events, { live: false })
+  assert.equal(snapshot.title, 'Long task')
+  assert.equal(store.getFacts('session-alpha')?.lastUserGoal, 'earliest goal')
+  assert.equal(snapshot.freshness.historyIncomplete, true)
+  assert.equal(snapshot.state, 'continuable')
+})
+
+test('a live reader that disappears is reported as unavailable, not as an empty session', () => {
+  const store = createTaskStore({ now: () => 5_000 })
+  const session = { id: 'session-alpha', header: header('session-alpha') }
+  const snapshot = store.ingestSession(session)
+  assert.equal(snapshot.state, 'attention')
+  assert.equal(snapshot.stateReason.code, 'history_unavailable')
+  assert.equal(snapshot.freshness.historyIncomplete, true)
 })

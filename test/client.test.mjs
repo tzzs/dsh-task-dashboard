@@ -6,8 +6,8 @@ import { loadClient } from './helpers.mjs'
 const api = await loadClient()
 const {
   zh, en, STATE_ORDER, REQUEST_TIMEOUT_MS, translate, clip, formatAge, reasonText,
-  todoSummary, jobSummary, summaryView, filterTasks, groupTasks, applyServerEvent,
-  copyText, createClientApi, mount, CSS,
+  todoSummary, jobSummary, summaryView, filterTasks, groupTasks, mergeRefresh, applyServerEvent,
+  copyText, createClientApi, TaskCard, hasCardDetails, mount, CSS,
 } = api
 
 function summary(headline = 'Building the board') {
@@ -270,3 +270,114 @@ test('both locales name every board state and summary status', () => {
     }
   }
 })
+
+
+function walk(node, result = []) {
+  if (node === null || node === undefined) return result;
+  if (Array.isArray(node)) {
+    for (const child of node) walk(child, result);
+    return result;
+  }
+  if (typeof node === 'object' && node.type !== undefined) {
+    result.push(node);
+    if (typeof node.type === 'function') walk(node.type(node.props), result);
+    else walk(node.children, result);
+  }
+  return result;
+}
+
+function strings(node, result = []) {
+  if (typeof node === 'string') result.push(node);
+  else if (Array.isArray(node)) for (const child of node) strings(child, result);
+  else if (node !== null && typeof node === 'object' && node.type !== undefined) {
+    if (typeof node.type === 'function') strings(node.type(node.props), result);
+    else strings(node.children, result);
+  }
+  return result;
+}
+
+function buttonText(node) {
+  return strings(node.children).join('');
+}
+
+test('a card without a summary still exposes job details and the incomplete marker', () => {
+  assert.equal(hasCardDetails(task({ semanticSummary: null, jobs: task().jobs })), true);
+  assert.equal(hasCardDetails(task({ semanticSummary: null, jobs: [], todos: [] })), false);
+  let retried = 0;
+  let opened = 0;
+  let toggled = 0;
+  const card = task({
+    state: 'attention',
+    stateReason: { code: 'job_failed', jobLabel: 'sleep 2; exit 1' },
+    semanticSummary: null,
+    summaryStatus: 'failed',
+    jobs: [{ id: 'j1', kind: 'pwsh', label: 'sleep 2; exit 1', status: 'failed', settled: true, startedAt: 1, finishedAt: 2 }],
+  });
+  const tree = TaskCard({
+    task: card, t, expanded: false, busy: false,
+    onToggle: () => { toggled += 1; },
+    onOpen: () => { opened += 1; },
+    onCopy: () => {},
+    onRequest: () => { retried += 1; },
+    onRefresh: () => {},
+  });
+  const nodes = walk(tree);
+  const article = nodes.find((node) => node.type === 'article');
+  assert.match(article.props['aria-label'], /需要关注/);
+  const open = nodes.find((node) => node.type === 'button' && String(node.props['aria-label']).startsWith('打开会话'));
+  assert.ok(open);
+  open.props.onClick();
+  assert.equal(opened, 1);
+  const retry = nodes.find((node) => node.type === 'button' && buttonText(node).includes('重试'));
+  assert.ok(retry, 'a failed empty summary offers retry');
+  retry.props.onClick({ stopPropagation() {} });
+  assert.equal(retried, 1);
+  const expand = nodes.find((node) => node.type === 'button' && String(node.props['aria-label']).startsWith('展开'));
+  assert.ok(expand, 'job details are reachable without a summary');
+  expand.props.onClick({ stopPropagation() {} });
+  assert.equal(toggled, 1);
+  const text = strings(tree).join(' | ');
+  assert.match(text, /摘要生成失败，可重试。/);
+  assert.match(text, /sleep 2; exit 1/);
+});
+
+test('a ready summary offers a manual regenerate action and marks a stale basis', () => {
+  const ready = summaryView(task(), t);
+  assert.equal(ready.canRequest, true);
+  assert.equal(ready.requestLabel, '重新生成摘要');
+  assert.equal(ready.stale, false);
+  const staleTask = task({ freshness: { lastEventSeq: 9, historyIncomplete: false, stale: false } });
+  assert.equal(summaryView(staleTask, t).stale, true);
+  assert.equal(summaryView(task({ summaryStatus: 'generating' }), t).stale, false);
+  let requested = 0;
+  const tree = TaskCard({
+    task: task({ freshness: { lastEventSeq: 9, historyIncomplete: false, stale: false } }),
+    t, expanded: true, busy: false,
+    onToggle: () => {}, onOpen: () => {}, onCopy: () => {},
+    onRequest: () => { requested += 1; },
+    onRefresh: () => {},
+  });
+  const button = walk(tree).find((node) => node.type === 'button' && buttonText(node).includes('重新生成摘要'));
+  assert.ok(button);
+  button.props.onClick({ stopPropagation() {} });
+  assert.equal(requested, 1);
+  assert.match(strings(tree).join(' | '), /摘要基于第 4 个事件之前的信息/);
+});
+
+test('a refresh response cannot overwrite a newer SSE task', () => {
+  const current = task({ sessionId: 'session-alpha', freshness: { lastEventSeq: 9, historyIncomplete: false, stale: false }, title: 'newer' });
+  const older = task({ sessionId: 'session-alpha', freshness: { lastEventSeq: 4, historyIncomplete: false, stale: false }, title: 'older' });
+  const newer = task({ sessionId: 'session-alpha', freshness: { lastEventSeq: 12, historyIncomplete: false, stale: false }, title: 'newest' });
+  const added = task({ sessionId: 'session-beta', title: 'beta' });
+  assert.equal(Array.from(mergeRefresh([current], [older]))[0].title, 'newer');
+  assert.equal(Array.from(mergeRefresh([current], [newer]))[0].title, 'newest');
+  assert.deepEqual(Array.from(mergeRefresh([current], [older, added])).map((item) => item.sessionId), ['session-alpha', 'session-beta']);
+});
+
+test('an unknown state is grouped under continuable instead of disappearing', () => {
+  const view = groupTasks([task({ state: 'mystery', sessionId: 'session-mystery' })], '');
+  const continuation = view.columns.find((column) => column.state === 'continuable');
+  assert.equal(continuation.count, 1);
+  assert.equal(continuation.tasks[0].sessionId, 'session-mystery');
+  assert.equal(view.counts.continuable, 1);
+});

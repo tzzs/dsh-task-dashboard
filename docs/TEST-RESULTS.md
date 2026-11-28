@@ -9,13 +9,13 @@ cd E:\workspaces\dsh-task-board
 npm test
 ```
 
-Result: `105` tests, `105` passed, `0` failed.
+Result: `125` tests, `125` passed, `0` failed.
 
 ```powershell
 npm run test:client
 ```
 
-Result: `13` tests, `13` passed, `0` failed. The client tests load the shipped `client.js` in a Node VM with a fake module loader, React, fetch, and EventSource.
+Result: `17` tests, `17` passed, `0` failed. The client tests load the shipped `client.js` in a Node VM with a fake module loader, React, fetch, and EventSource.
 
 Syntax check:
 
@@ -36,7 +36,7 @@ cd /mnt/e/workspaces/dsh-task-board
 npm test
 ```
 
-Result: `105` tests, `105` passed, `0` failed.
+Result: `125` tests, `125` passed, `0` failed.
 
 The first WSL run exposed one test that assumed Windows path semantics for `DSH_HOME`. The product code was correct; the assertion was not portable. The test now resolves the configured path with `node:path` on the host platform. The rerun above is the fixed result.
 
@@ -49,7 +49,8 @@ The first WSL run exposed one test that assumed Windows path semantics for `DSH_
 - Persistence: atomic writes, corrupt files, record cap, removal, redaction, environment paths.
 - HTTP and SSE: state, request fence, method checks, body limits, summary validation, snapshot and delta frames, reconnect, client cap, heartbeat, broken-client isolation.
 - Client: five columns, search across all required fields, summary states, old-summary retention, manual retry, open-session wiring, locale parity, theme variables, long text.
-- Host: route registration, live session ingest, event forwarding, cleanup.
+- Host: route registration, live session ingest, event forwarding, archive events, cleanup.
+- Regression coverage for the pre-merge review: JSON-quoted, Basic, CLI, and AWS-style secrets; cancelled summary terminal status; disposed mid-turn; archive state; summary record sequence guard; resolved last-error clearing; manual regeneration; stale-summary hint; refresh-vs-SSE merge; SSE buffer cap; truncated-prefix title and goal.
 
 ## Not automated
 

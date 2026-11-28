@@ -310,3 +310,48 @@ test('assistant excerpts are bounded and secrets are redacted before they enter 
   assert.equal(facts.lastAssistant.includes('a'.repeat(40)), false)
   assert.ok(Array.from(facts.lastAssistant).length <= 500)
 })
+
+test('a resolved error stops being a current error for the summary prompt', () => {
+  const event = eventFactory()
+  let tool = factsFor([
+    event('turn/start', { turn: 1 }),
+    event('tool/call', { turn: 1, step: 1, callId: 'c1', name: 'bash', arguments: '{"command":"false"}' }),
+    event('tool/result', toolResult('c1', 'failed', true)),
+  ])
+  assert.equal(tool.lastError.kind, 'tool')
+  tool = applyEvent(tool, event('tool/result', toolResult('c2', 'ok')))
+  assert.equal(tool.lastError, null)
+
+  let turn = factsFor([
+    event('turn/start', { turn: 1 }),
+    event('turn/end', { turn: 1, reason: { kind: 'error', error: { code: 'X', message: 'bad' } } }),
+  ])
+  assert.equal(turn.lastError.kind, 'turn')
+  turn = applyEvent(turn, event('turn/start', { turn: 2 }))
+  assert.equal(turn.lastError, null)
+
+  let job = factsFor([
+    event('job/registered', { jobId: 'j1', kind: 'bash', label: 'one', startedAt: 1_000 }),
+    event('job/settled', { jobId: 'j1', kind: 'bash', label: 'one', startedAt: 1_000, finishedAt: 2_000, status: 'failed', cause: 'producer', producerReported: true }),
+  ])
+  assert.equal(job.lastError.kind, 'job')
+  job = applyEvent(job, event('job/settled', { jobId: 'j2', kind: 'bash', label: 'two', startedAt: 2_000, finishedAt: 3_000, status: 'completed', cause: 'producer', producerReported: true }))
+  assert.equal(job.lastError, null)
+})
+
+test('the latest settled job decides attention while older failures stay visible', () => {
+  const event = eventFactory()
+  const facts = factsFor([
+    event('turn/start', { turn: 1 }),
+    event('turn/end', { turn: 1, reason: { kind: 'completed' } }),
+    event('job/registered', { jobId: 'j1', kind: 'bash', label: 'old failure', startedAt: 2_000 }),
+    event('job/settled', { jobId: 'j1', kind: 'bash', label: 'old failure', startedAt: 2_000, finishedAt: 3_000, status: 'failed', cause: 'producer', producerReported: true }),
+    event('job/registered', { jobId: 'j2', kind: 'bash', label: 'new success', startedAt: 3_500 }),
+    event('job/settled', { jobId: 'j2', kind: 'bash', label: 'new success', startedAt: 3_500, finishedAt: 4_000, status: 'completed', cause: 'producer', producerReported: true }),
+  ])
+  const snapshot = snap(facts)
+  assert.equal(snapshot.state, 'continuable')
+  assert.equal(snapshot.jobs.length, 2)
+  assert.equal(snapshot.jobs.some((job) => job.status === 'failed'), true)
+  assert.equal(facts.lastError, null)
+})

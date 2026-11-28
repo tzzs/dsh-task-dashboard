@@ -28,7 +28,7 @@ function setup(overrides = {}) {
   const routes = createRoutes({
     store,
     scheduler,
-    getConnection: overrides.getConnection ?? (() => undefined),
+    getConnection: overrides.getConnection ?? (() => ({ requestRejection: () => undefined })),
     logger: { warn() {} },
     now: () => 6_000,
     version: '9.9.9',
@@ -54,6 +54,16 @@ test('state returns the version, generation time, and tasks', async () => {
   assert.equal(body.generatedAt, 6_000)
   assert.equal(body.tasks[0].sessionId, 'session-alpha')
   assert.equal(body.tasks[0].semanticSummary.headline, 'H')
+})
+
+test('a missing Connection service fails closed', async () => {
+  const { routes } = setup({ getConnection: () => undefined })
+  for (const [handler, method] of [[routes.state, 'GET'], [routes.events, 'GET'], [routes.summary, 'POST']]) {
+    const res = new FakeResponse()
+    handler(fakeRequest({ method }), res)
+    await flush()
+    assert.equal(res.statusCode, 503)
+  }
 })
 
 test('every route runs the connection fence first', async () => {
@@ -217,4 +227,19 @@ test('a broken SSE write removes only the broken client', () => {
   hub.broadcast({ type: 'patch', sessionId: 'a' })
   assert.equal(hub.size(), 1)
   hub.dispose()
+})
+
+test('a client above the buffer cap is closed instead of buffering forever', () => {
+  const hub = createSseHub({
+    maxBufferedBytes: 1_000,
+    setInterval: () => 1,
+    clearInterval: () => {},
+    logger: { warn() {} },
+  })
+  const res = new FakeResponse()
+  hub.connect(fakeRequest({ method: 'GET' }), res)
+  res.writableLength = 5_000
+  hub.broadcast({ type: 'patch', sessionId: 'a' })
+  assert.equal(hub.size(), 0)
+  assert.equal(res.writableEnded, true)
 })

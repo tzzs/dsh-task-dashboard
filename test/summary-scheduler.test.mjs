@@ -232,3 +232,19 @@ test('requests for a queued session deduplicate and return the current status', 
   pending.resolve({ headline: 'a' })
   await flush()
 })
+
+test('cancelling an active request reports failed and prunes the session entry', async () => {
+  const { scheduler, statuses } = harness({
+    summarize: async ({ sessionId }, signal) => new Promise((resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+    }),
+  })
+  scheduler.note('a', important)
+  await flush()
+  assert.equal(scheduler.activeCount(), 1)
+  scheduler.cancel('a')
+  await flush()
+  assert.deepEqual(statuses.at(-1), ['a', 'failed'])
+  assert.equal(scheduler.statusOf('a'), 'idle')
+  assert.equal(scheduler.activeCount(), 0)
+})

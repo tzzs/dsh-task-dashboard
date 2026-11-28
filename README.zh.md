@@ -17,7 +17,7 @@ v0.1 的核心是 LM 语义摘要。确定性动作行说明刚刚发生了什�
 - Todo 完成数和当前进行中的 Todo。
 - 当前工具和最近工具，参数与结果都截断并脱敏。
 - 每个会话的 LM 摘要，包含 `headline`、`progress`、`currentAction`、`risk`、`nextStep`、`confidence`。
-- 摘要合并、去重、dirty 重跑、超时、取消、失败保留。
+- 摘要合并、去重、dirty 重跑、超时、取消、失败保留、手动重新生成。
 - 搜索标题、路径、Session ID、摘要、Todo、工具和 Job。
 - SSE 实时更新，支持重连和心跳。
 - 中文和英文界面。
@@ -63,7 +63,7 @@ Host 把每个会话归约成有界事实。摘要服务按以下顺序选择模
 
 ## 数据与安全
 
-- Connection 服务存在时，每个路由先调用 `connection.requestRejection`。
+- 每个路由先调用 `connection.requestRejection`。Connection 是必需依赖；缺失时返回 503。
 - 请求体上限 16 KiB，检查方法和 content-type。
 - 工具参数截断到 160 字符，工具结果 240 字符，assistant 摘录 500 字符。模型最多收到最近 8 条关键事件和 12000 字符。
 - Secret 在存储前、进入 Prompt 前、到达页面前都会脱敏。覆盖私钥块、Bearer、JWT、常见 API Key 前缀、命名的 token/secret 赋值、URL 凭据。
@@ -107,8 +107,9 @@ node --check client.js
 - Subagent 会话不会出现在看板上。
 - 冷恢复最多恢复最近 50 个持久化会话。
 - 超长日志只恢复尾部，并标记为历史不完整。
-- 不读取工作区归档状态。事件流里明确的取消是唯一的已结束信号。
+- 归档会话通过工作区归档集合和归档事件进入已结束。
 - 摘要质量取决于有界事实。信息不足时会降低 confidence，而不是编造。
+- 路由依赖 DSH Connection 服务；缺少该服务的 profile 不会加载插件。
 
 ## 许可
 

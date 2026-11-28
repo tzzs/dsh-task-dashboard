@@ -16,7 +16,7 @@ import { createSummaryScheduler } from './lib/summary/scheduler.js'
 import { createSummaryService } from './lib/summary/service.js'
 
 export const name = 'task-board'
-export const inject = ['webServer', 'sessions', 'llm']
+export const inject = ['webServer', 'sessions', 'llm', 'connection']
 
 function loggerOf(ctx) {
   const logger = ctx.logger
@@ -41,7 +41,14 @@ function safeGet(ctx, key) {
 
 export function apply(ctx) {
   const logger = loggerOf(ctx)
-  const store = createTaskStore()
+  const isArchivedSession = (sessionId) => {
+    try {
+      return ctx.get('workspaceRegistry')?.archivedSessionIds?.includes(sessionId) === true
+    } catch {
+      return false
+    }
+  }
+  const store = createTaskStore({ isArchived: isArchivedSession })
   const persistence = createSummaryPersistence({ logger })
   const summarize = createSummaryService({ ctx, logger })
   const scheduler = createSummaryScheduler({
@@ -98,12 +105,24 @@ export function apply(ctx) {
         logger.warn(`task-board: event handling failed (${error?.code ?? 'unknown'})`)
       }
     })
+    const offArchived = safeOn(ctx, 'workspace/session-archived', ({ sessionId }) => {
+      store.setArchived(String(sessionId), true)
+    }, logger)
+    const offUnarchiving = safeOn(ctx, 'workspace/session-unarchiving', ({ sessionId }) => {
+      store.setArchived(String(sessionId), false)
+    }, logger)
     const offDisposed = ctx.on('session/disposed', (session) => {
-      scheduler.cancel(String(session.id))
+      const sessionId = String(session.id)
       try {
         store.handleDisposed(session)
       } catch (error) {
         logger.warn(`task-board: disposal handling failed (${error?.code ?? 'unknown'})`)
+      }
+      if (store.needsFinalSummary(sessionId)) {
+        scheduler.request(sessionId, { manual: true })
+      } else {
+        const status = scheduler.statusOf(sessionId)
+        if (status !== 'generating' && status !== 'queued') scheduler.cancel(sessionId)
       }
     })
 
@@ -141,9 +160,20 @@ export function apply(ctx) {
       offCreated?.()
       offEvent?.()
       offDisposed?.()
+      offArchived?.()
+      offUnarchiving?.()
       void persistence.dispose().catch(() => {})
     }
   }, 'task-board: lifecycle')
+}
+
+function safeOn(ctx, event, listener, logger) {
+  try {
+    return ctx.on(event, listener)
+  } catch (error) {
+    logger.warn(`task-board: ${event} listener unavailable (${error?.code ?? 'unknown'})`)
+    return undefined
+  }
 }
 
 function safeList(ctx) {

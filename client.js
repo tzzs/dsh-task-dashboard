@@ -77,6 +77,7 @@ window.__ModuleLoader__.load({
       'reason.turn_completed': 'Turn {turn} 已完成',
       'reason.empty': '尚未开始',
       'reason.history_unavailable': '历史记录不可用',
+      'reason.archived': '已归档',
       'reason.generic': '状态未知',
       'meta.project': '项目',
       'meta.agent': 'Agent',
@@ -221,6 +222,7 @@ window.__ModuleLoader__.load({
       'reason.turn_completed': 'Turn {turn} completed',
       'reason.empty': 'Not started',
       'reason.history_unavailable': 'History unavailable',
+      'reason.archived': 'Archived',
       'reason.generic': 'Unknown state',
       'meta.project': 'Project',
       'meta.agent': 'Agent',
@@ -420,6 +422,8 @@ window.__ModuleLoader__.load({
       const tone = status === 'failed' ? 'error'
         : status === 'ready' ? 'ok'
           : status === 'generating' || status === 'queued' ? 'busy' : 'muted';
+      const busy = status === 'queued' || status === 'generating';
+      const stale = current !== null && current.basedOnEventSeq < (task.freshness?.lastEventSeq ?? 0) && !busy;
       return {
         status,
         tone,
@@ -429,10 +433,17 @@ window.__ModuleLoader__.load({
         emptyText: status === 'failed' ? t('summary.failedNoSummary') : t('summary.empty'),
         hint: current !== null && status === 'generating' ? t('summary.generatingKeep')
           : current !== null && status === 'failed' ? t('summary.failedKeep') : '',
-        canRequest: status === 'idle' || status === 'failed',
-        requestLabel: status === 'failed' ? t('action.retry') : t('action.generate'),
-        busy: status === 'queued' || status === 'generating',
+        canRequest: status === 'idle' || status === 'failed' || status === 'ready',
+        requestLabel: status === 'failed' ? t('action.retry') : status === 'ready' ? t('action.regenerate') : t('action.generate'),
+        busy,
+        stale,
       };
+    }
+
+    function hasCardDetails(task) {
+      return task.semanticSummary !== null && task.semanticSummary !== undefined
+        || (Array.isArray(task.jobs) && task.jobs.length > 0)
+        || (Array.isArray(task.todos) && task.todos.length > 0);
     }
 
     function searchable(task) {
@@ -459,7 +470,7 @@ window.__ModuleLoader__.load({
       const list = Array.isArray(tasks) ? tasks : [];
       const visible = filterTasks(list, query);
       const columns = STATE_ORDER.map((state) => {
-        const items = visible.filter((task) => task.state === state)
+        const items = visible.filter((task) => stateKey(task.state) === state)
           .sort((left, right) => (right.lastActiveAt ?? 0) - (left.lastActiveAt ?? 0));
         return { state, tasks: items, count: items.length };
       });
@@ -472,6 +483,17 @@ window.__ModuleLoader__.load({
       if (current === null || typeof current !== 'object') return null;
       if (patch === null || typeof patch !== 'object') return current;
       return { ...current, ...patch, sessionId: current.sessionId };
+    }
+
+    function mergeRefresh(current, list) {
+      const byId = new Map((Array.isArray(current) ? current : []).map((task) => [task.sessionId, task]));
+      return (Array.isArray(list) ? list : []).map((next) => {
+        const existing = byId.get(next.sessionId);
+        if (existing === undefined) return next;
+        const existingSeq = existing.freshness?.lastEventSeq ?? -1;
+        const nextSeq = next.freshness?.lastEventSeq ?? -1;
+        return existingSeq >= nextSeq ? existing : next;
+      });
     }
 
     function applyServerEvent(tasks, event) {
@@ -660,6 +682,7 @@ window.__ModuleLoader__.load({
           el('p', { className: 'tb-summaryProgress', title: current.progress }, current.progress),
         ) : el('p', { className: 'tb-summaryEmpty' }, view.emptyText),
         view.hint.length > 0 ? el('p', { className: 'tb-summaryHint' }, view.hint) : null,
+        view.stale ? el('p', { className: 'tb-summaryHint' }, t('summary.staleHint', { seq: view.current.basedOnEventSeq })) : null,
         view.canRequest ? el('button', {
           type: 'button', className: 'tb-button tb-buttonSmall',
           disabled: busy === true,
@@ -717,6 +740,7 @@ window.__ModuleLoader__.load({
       const todo = todoSummary(task, t);
       const jobs = jobSummary(task, t);
       const state = stateKey(task.state);
+      const hasDetails = hasCardDetails(task);
       const detailId = `tb-detail-${String(task.sessionId).replace(/[^a-zA-Z0-9_-]/g, '')}`;
       const currentTool = task.currentTool?.name
         ?? (task.lastTool?.name
@@ -780,17 +804,17 @@ window.__ModuleLoader__.load({
             el(Glyph, { name: 'copy', size: 13 }), t('action.copySummary')),
           el('button', { type: 'button', className: 'tb-iconButton', onClick: onRefresh, title: t('action.refresh'), 'aria-label': t('card.refreshAria') },
             el(Glyph, { name: 'refresh', size: 13 })),
-          summary.current !== null ? el('button', {
+          hasDetails ? el('button', {
             type: 'button', className: 'tb-iconButton', onClick: onToggle,
             'aria-expanded': expanded === true, 'aria-controls': detailId,
             title: expanded === true ? t('action.collapse') : t('action.expand'),
             'aria-label': t('card.expandAria', { title: task.title }),
           }, el(Glyph, { name: 'chevron', size: 13, className: expanded === true ? 'tb-chevronOpen' : undefined })) : null,
         ),
-        summary.current !== null ? el('div', {
+        hasDetails ? el('div', {
           className: 'tb-detail', id: detailId, hidden: expanded !== true,
         },
-          el('dl', { className: 'tb-detailGrid' },
+          summary.current !== null ? el('dl', { className: 'tb-detailGrid' },
             el('dt', null, t('summary.currentAction')),
             el('dd', null, summary.current.currentAction),
             el('dt', null, t('summary.risk')),
@@ -802,7 +826,7 @@ window.__ModuleLoader__.load({
             el('dd', null, t('summary.confidence.' + (summary.current.confidence || 'low'))),
             el('dt', null, t('summary.generatedAt')),
             el('dd', null, `${formatAge(summary.current.generatedAt, Date.now(), t)} · ${t('summary.basedOn', { seq: summary.current.basedOnEventSeq })}`),
-          ),
+          ) : null,
           el(JobRows, { task, t }),
           el(TodoRows, { task, t }),
         ) : null,
@@ -831,7 +855,7 @@ window.__ModuleLoader__.load({
         try {
           const list = await api.refresh();
           if (!mounted.current) return true;
-          setTasks(list);
+          setTasks((current) => mergeRefresh(current, list));
           setStatus('ready');
           hasData.current = list.length > 0;
           return true;

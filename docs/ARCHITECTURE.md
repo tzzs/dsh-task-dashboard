@@ -53,7 +53,7 @@ DSH session events
 - `session/event`: apply one committed event and classify it for the scheduler.
 - `session/disposed`: cancel pending summary work and mark the task as restored or remove it when it cannot be persisted.
 
-At plugin load, every live session from `ctx.sessions.list()` is ingested. Persisted sessions are then restored through `ctx.sessionQuery.listSessions()` and `readSession()`. Restoration is capped at 50 cold sessions. A cold log is capped at 2000 events, keeping the tail. A truncated or unreadable log is marked with `freshness.historyIncomplete`; an unreadable log also becomes `attention` with `history_unavailable`.
+At plugin load, every live session from `ctx.sessions.list()` is ingested. Persisted sessions are then restored through `ctx.sessionQuery.listSessions()` and `readSession()`. Restoration is capped at 50 cold sessions. A cold log is capped at 2000 events, keeping the tail; the title and last human goal are folded from the dropped prefix. A truncated or unreadable log is marked with `freshness.historyIncomplete`; an unreadable log also becomes `attention` with `history_unavailable`.
 
 The reducer ignores duplicates and older sequence numbers. A forward sequence gap marks history incomplete. Unknown events advance the sequence and freshness without changing state. Subagent sessions are excluded.
 
@@ -69,7 +69,7 @@ Priority:
 4. A normally completed turn with no running job is `continuable`.
 5. An explicit cancellation or fork-only end is `ended`.
 
-The ordering is deliberate. `turn/end` does not settle jobs. `job/settled` may arrive after `turn/end`. A job without a settlement stays `settled: false`, and the client labels it as incomplete when the turn is no longer active. The board never computes a completion percentage.
+The ordering is deliberate. `turn/end` does not settle jobs. `job/settled` may arrive after `turn/end`. A job without a settlement stays `settled: false`, and the client labels it as incomplete when the turn is no longer active. The board never computes a completion percentage. Archive state comes from `workspaceRegistry.archivedSessionIds` and the `workspace/session-archived` and `workspace/session-unarchiving` events. An archived session is `ended` with the `archived` reason. A disposed session with an open turn becomes `attention` with `turn_interrupted` and no phantom tool.
 
 ## Summary pipeline
 
@@ -87,7 +87,7 @@ Triggering:
 
 - Immediate: turn start, turn end, todo changes that alter completed or in-progress counts, job registration, job settlement, tool error.
 - Batched: 6 ordinary key events or 25 seconds without an update.
-- Session end: the turn end event is the final summary trigger.
+- Session end: turn end is the final summary trigger for a completed turn. Session disposal also requests a final summary when the last summary is behind the session facts.
 
 Concurrency:
 
@@ -106,7 +106,7 @@ Successful summaries are written to `<DSH_HOME>/task-board/summaries.json` with 
 
 ## HTTP and SSE
 
-Every route calls `connection.requestRejection` when the Connection service is mounted. Methods, content types, and body size are checked. Replies never contain internal error detail.
+Every route calls `connection.requestRejection`. The Connection service is a required dependency; a missing service fails closed with 503. Methods, content types, and body size are checked. Replies never contain internal error detail.
 
 - `GET /task-board/state`: version, generation time, tasks.
 - `GET /task-board/events`: SSE snapshot plus `upsert`, `patch`, `summary`, and `remove` frames.
@@ -116,11 +116,11 @@ SSE uses a 20 second heartbeat, caps concurrent clients at 20, and closes cleanl
 
 ## Client
 
-The browser half registers `main` with key `task-board` and `sidebar.panellist` with id `task-board` and order 30. It uses the DSH slot, locale, and workspace navigation services. The board has five columns, per-column counts, search across title, path, session id, summary, todo content, and tool and job labels, a live connection indicator, and empty and offline states.
+The browser half registers `main` with key `task-board` and `sidebar.panellist` with id `task-board` and order 30. It uses the DSH slot, locale, and workspace navigation services. The board has five columns, per-column counts, search across title, path, session id, summary, todo content, and tool and job labels, a live connection indicator, and empty and offline states. A ready summary offers manual regeneration. A card can expand job and todo details even before its first summary exists.
 
 Cards show the deterministic action, the LM summary, a summary status badge, todo counts, job status, the current or last tool, risk and next step when expanded, and the data-integrity markers. The deterministic text is always labeled separately and is never presented as a semantic summary.
 
-All colors come from `--dsw-alias-*` theme variables. State is conveyed by text and a glyph, not color alone. Long text is clamped in the card and available in the expanded detail or tooltip.
+All colors come from `--dsw-alias-*` theme variables. State is conveyed by text and a glyph, not color alone. Long text is clamped in the card and available in the expanded detail or tooltip. A summary older than the task's latest event shows a stale-basis hint.
 
 ## DSH interfaces used
 
@@ -146,5 +146,5 @@ All colors come from `--dsw-alias-*` theme variables. State is conveyed by text 
 - Subagent sessions are not board tasks.
 - Persisted sessions older than the 50 most recent are not restored.
 - Cold restore keeps the tail of very long logs and marks them incomplete.
-- Archived-workspace state is not consulted; explicit cancellation is the only ended signal from the event log.
+- The routes require the Connection service; a profile without it does not load the plugin.
 - The LM summary is only as good as the bounded facts; low confidence is surfaced rather than hidden.

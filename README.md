@@ -17,7 +17,7 @@ The core of v0.1 is the LM semantic summary. A deterministic action line tells y
 - Todo counts and the current in-progress todo.
 - Current and last tool, bounded and redacted.
 - Per-session LM summary with `headline`, `progress`, `currentAction`, `risk`, `nextStep`, and `confidence`.
-- Summary batching, deduplication, dirty re-runs, timeout, cancellation, and failure retention.
+- Summary batching, deduplication, dirty re-runs, timeout, cancellation, failure retention, and manual regeneration.
 - Search across title, path, session id, summary text, todos, tools, and jobs.
 - Live SSE updates with reconnect and heartbeat.
 - Chinese and English UI.
@@ -63,7 +63,7 @@ If the model fails, the previous summary stays and the card shows a retry. The m
 
 ## Data and security
 
-- Every route calls `connection.requestRejection` when Connection is mounted.
+- Every route calls `connection.requestRejection`. Connection is a required dependency; a missing service returns 503.
 - Request bodies are capped at 16 KiB. Methods and content types are checked.
 - Tool arguments are cut to 160 characters, tool results to 240, assistant excerpts to 500. The model gets at most 8 recent key events and 12000 characters total.
 - Secrets are redacted before storage, before the prompt, and before the page. This covers private key blocks, Bearer values, JWTs, common API key prefixes, named token/secret assignments, and URL credentials.
@@ -107,8 +107,9 @@ Tests import the source directly. The client tests load `client.js` in a Node VM
 - Subagent sessions are not board tasks.
 - Cold restore is capped at the 50 most recent persisted sessions.
 - A very long log is restored from its tail and marked as incomplete history.
-- Archived-workspace state is not consulted. Explicit cancellation is the only ended signal from the event log.
+- Archived sessions are ended through the workspace archive set and archive events.
 - Summary quality depends on the bounded facts. Low confidence is surfaced rather than hidden.
+- The routes require the DSH Connection service; a profile without it does not load the plugin.
 
 ## License
 

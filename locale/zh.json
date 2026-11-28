@@ -51,6 +51,7 @@
   "reason.turn_completed": "Turn {turn} 已完成",
   "reason.empty": "尚未开始",
   "reason.history_unavailable": "历史记录不可用",
+  "reason.archived": "已归档",
   "reason.generic": "状态未知",
   "meta.project": "项目",
   "meta.agent": "Agent",

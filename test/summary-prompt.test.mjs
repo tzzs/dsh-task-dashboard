@@ -124,3 +124,12 @@ test('the system prompt states every required rule', () => {
     assert.ok(SYSTEM_PROMPT.includes(phrase), phrase)
   }
 })
+
+test('incomplete history is visible to the model and the prompt lowers confidence', () => {
+  const facts = createSessionFacts(header(), { historyIncomplete: true })
+  const snapshot = buildSnapshot(facts, { current: null, previous: null, status: 'idle' }, { now: 5_000 })
+  const input = buildSummaryInput(snapshot, facts)
+  assert.equal(input.freshness.historyIncomplete, true)
+  assert.equal(input.freshness.lastEventSeq, -1)
+  assert.ok(SYSTEM_PROMPT.includes('historyIncomplete'))
+})

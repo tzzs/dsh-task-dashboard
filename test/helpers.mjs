@@ -173,7 +173,7 @@ export async function loadClient() {
       __ModuleLoader__: {
         load(module) {
           api = module.factory(() => ({
-            createElement() {},
+            createElement(type, props, ...children) { return { type, props: props ?? {}, children } },
             useCallback: (fn) => fn,
             useEffect() {},
             useMemo: (fn) => fn(),
@@ -188,7 +188,7 @@ export async function loadClient() {
     clearTimeout,
     AbortController,
   }
-  const exportsLine = `    return { zh, en, STATE_ORDER, STATE_GLYPH, STATE_TONE, REQUEST_TIMEOUT_MS, translate, clip, formatAge, formatClock, stateKey, stateLabel, reasonText, todoSummary, jobSummary, summaryView, searchable, filterTasks, groupTasks, mergeTask, applyServerEvent, copyText, copyToClipboard, createClientApi, Glyph, TaskBoardIcon, TaskBoardPage, insertStyles, CSS, mount, PACKAGE_ID, NS, STATE_ROUTE, EVENTS_ROUTE, SUMMARY_ROUTE };`
+  const exportsLine = `    return { zh, en, STATE_ORDER, STATE_GLYPH, STATE_TONE, REQUEST_TIMEOUT_MS, translate, clip, formatAge, formatClock, stateKey, stateLabel, reasonText, todoSummary, jobSummary, summaryView, searchable, filterTasks, groupTasks, mergeTask, mergeRefresh, applyServerEvent, copyText, copyToClipboard, createClientApi, Glyph, TaskBoardIcon, TaskCard, SummaryBlock, JobRows, TodoRows, hasCardDetails, TaskBoardPage, insertStyles, CSS, mount, PACKAGE_ID, NS, STATE_ROUTE, EVENTS_ROUTE, SUMMARY_ROUTE };`
   vm.runInNewContext(source.replace('    // __TEST_EXPORTS__', exportsLine), context)
   return api
 }
