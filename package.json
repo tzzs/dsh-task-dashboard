@@ -25,7 +25,7 @@
   "scripts": {
     "build": "npm run typecheck",
     "typecheck": "node scripts/typecheck.mjs",
-    "test": "node --test test/*.test.mjs",
+    "test": "node --test test/client.test.mjs test/host.test.mjs test/http-sse.test.mjs test/persistence.test.mjs test/redact.test.mjs test/reducer.test.mjs test/restore.test.mjs test/store.test.mjs test/summary-parse.test.mjs test/summary-prompt.test.mjs test/summary-scheduler.test.mjs test/summary-service.test.mjs",
     "test:client": "node --test test/client.test.mjs",
     "sync-locale": "node scripts/sync-locale.mjs",
     "check": "npm run typecheck && npm test",
