@@ -4,7 +4,7 @@
 
 - DSH `0.2.2-rc.5`, Windows 11.
 - Isolated DSH home: `E:\workspaces\dsh-task-board\.dsh-test`.
-- Profile: `web`, created from the shipped web profile and installed with `@tzzs/dsh-task-board`.
+- Profile: `web`, created from the shipped web profile and installed with `@tanzz/dsh-task-board`.
 - Plugin path: `E:\workspaces\dsh-task-board`.
 - Model route: the profile default, `magpie` / `group/default`. No plugin-specific key or vendor setting.
 

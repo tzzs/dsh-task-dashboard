@@ -1,7 +1,7 @@
 # DSH Task Board
 
 [![CI](https://github.com/tzzs/dsh-task-board/actions/workflows/ci.yml/badge.svg)](https://github.com/tzzs/dsh-task-board/actions/workflows/ci.yml)
-[![npm version](https://img.shields.io/npm/v/@tzzs/dsh-task-board.svg)](https://www.npmjs.com/package/@tzzs/dsh-task-board)
+[![npm version](https://img.shields.io/npm/v/@tanzz/dsh-task-board.svg)](https://www.npmjs.com/package/@tanzz/dsh-task-board)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/tzzs/dsh-task-board/blob/main/LICENSE)
 
 A Task Board bundle for DeepSeek Harness that turns many sessions into one five-column board and asks the session's own model for a short, honest progress summary.
@@ -33,10 +33,10 @@ There are two install paths. Both register the same bundle in a DSH profile.
 
 ### From npm
 
-The package is published as `@tzzs/dsh-task-board`. This path is available after the first npm release.
+The package is published as `@tanzz/dsh-task-board`. This path is available after the first npm release.
 
 ```bash
-dsh plugin --profile web add @tzzs/dsh-task-board
+dsh plugin --profile web add @tanzz/dsh-task-board
 dsh --profile web --port 0
 ```
 
@@ -140,7 +140,7 @@ The repository uses [Release Please](https://github.com/googleapis/release-pleas
 2. Merge the release PR. Release Please creates the version tag and GitHub Release.
 3. The `Publish npm package` workflow runs on the published release, checks the tag, and runs `npm publish --access public --provenance`.
 
-The publish job needs a repository secret named `NPM_TOKEN` with publish access to the `@tzzs` scope. Provenance also needs the repository to be public and the workflow to have `id-token: write`.
+The publish job needs a repository secret named `NPM_TOKEN` with publish access to the `@tanzz` scope. Provenance also needs the repository to be public and the workflow to have `id-token: write`.
 
 ## Documentation
 

@@ -18,9 +18,9 @@ npm run package:check
 Results:
 
 - `npm run typecheck`: 31 files, no syntax errors.
-- `npm test`: `125` tests, `125` passed, `0` failed.
-- `npm run test:client`: `17` tests, `17` passed, `0` failed. The client tests load the shipped `client.js` in a Node VM with a fake module loader, React, fetch, and EventSource.
-- `npm run check`: typecheck plus `125` tests, all passed.
+- `npm test`: `126` tests, `126` passed, `0` failed.
+- `npm run test:client`: `18` tests, `18` passed, `0` failed. The client tests load the shipped `client.js` in a Node VM with a fake module loader, React, fetch, and EventSource.
+- `npm run check`: typecheck plus `126` tests, all passed.
 - `npm run release:check`: release manifest, lockfile, package metadata, and packed file whitelist are consistent.
 - `npm run package:check`: npm pack contents are clean.
 
@@ -37,13 +37,13 @@ npm run release:check
 npm run package:check
 ```
 
-Result: `125` tests, `125` passed, `0` failed. The release and package checks also passed.
+Result: `126` tests, `126` passed, `0` failed. The release and package checks also passed.
 
 The first WSL run exposed one test that assumed Windows path semantics for `DSH_HOME`. The product code was correct; the assertion was not portable. The test now resolves the configured path with `node:path` on the host platform. The rerun above is the fixed result.
 
 ## Release packaging
 
-`npm pack --dry-run` produces a 23-file tarball of about 50.2 kB. It contains `index.js`, `client.js`, `lib/`, `locale/`, `icon.svg`, `cordis.patch.yml`, both READMEs, `LICENSE`, `CHANGELOG.md`, and `package.json`. It contains no tests, docs, scripts, workflows, screenshots, or local state. `npm publish --dry-run --access public` completed against the local npm registry configuration; the real publish needs the `NPM_TOKEN` secret.
+`npm pack --dry-run` produces a 23-file tarball of about 50.7 kB. It contains `index.js`, `client.js`, `lib/`, `locale/`, `icon.svg`, `cordis.patch.yml`, both READMEs, `LICENSE`, `CHANGELOG.md`, and `package.json`. It contains no tests, docs, scripts, workflows, screenshots, or local state. `npm publish --dry-run --access public` completed against the local npm registry configuration; the real publish needs the `NPM_TOKEN` secret.
 
 ## What the suite covers
 
