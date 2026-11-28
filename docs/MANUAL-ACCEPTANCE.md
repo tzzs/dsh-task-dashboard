@@ -41,7 +41,7 @@ The environment's workspace sandbox could not apply its Windows ACL grant on the
 | 1. Plugin loads | Pass | Sidebar entry `任务` appeared, main panel rendered |
 | 2. Sidebar and main panel visible | Pass | `docs/screenshots/board-zh.png` |
 | 3. Three sessions show the correct state | Pass | Five sessions, one per column in `docs/screenshots/board-zh.png` |
-| 4. LM summary is really generated | Pass | Real model output persisted in `.dsh-test/task-board/summaries.json`; summaries visible in every card |
+| 4. LM summary is really generated | Pass | Real model output was persisted in the isolated test home during the run and is visible in every card. The test home was removed after acceptance to avoid retaining a credential copy. |
 | 5. Summary describes action, progress, risk, next step | Pass | `docs/screenshots/board-zh-expanded.png` and `board-en-expanded.png` |
 | 6. Normal events do not cause a request storm | Pass | Scheduler batching, 25 s debounce, 6-event threshold, global cap of 2; covered by scheduler tests |
 | 7. Old summary stays visible during a new request | Pass | Observed during a manual retry on the background card; the old summary stayed visible while the new one was generated. Client and scheduler tests also cover it. |
