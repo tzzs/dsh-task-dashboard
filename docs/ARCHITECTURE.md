@@ -147,4 +147,5 @@ All colors come from `--dsw-alias-*` theme variables. State is conveyed by text 
 - Persisted sessions older than the 50 most recent are not restored.
 - Cold restore keeps the tail of very long logs and marks them incomplete.
 - The routes require the Connection service; a profile without it does not load the plugin.
+- The initial live read uses `session.snapshotEvents()`, which DSH `0.2.2-rc.5` still provides. If a future host removes it, the task is marked `history_unavailable` instead of rendering an empty card.
 - The LM summary is only as good as the bounded facts; low confidence is surfaced rather than hidden.
