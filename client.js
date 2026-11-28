@@ -897,6 +897,7 @@ window.__ModuleLoader__.load({
           const result = await api.requestSummary(sessionId);
           if (result.ok !== true) throw new Error('summary request rejected');
           setTasks((current) => current.map((task) => task.sessionId === sessionId
+            && (task.summaryStatus === 'idle' || task.summaryStatus === 'failed')
             ? { ...task, summaryStatus: 'queued' }
             : task));
         } catch {
