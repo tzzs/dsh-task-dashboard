@@ -1,0 +1,272 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import test from 'node:test'
+import { loadClient } from './helpers.mjs'
+
+const api = await loadClient()
+const {
+  zh, en, STATE_ORDER, REQUEST_TIMEOUT_MS, translate, clip, formatAge, reasonText,
+  todoSummary, jobSummary, summaryView, filterTasks, groupTasks, applyServerEvent,
+  copyText, createClientApi, mount, CSS,
+} = api
+
+function summary(headline = 'Building the board') {
+  return {
+    headline, progress: 'Reducer is done; client is next.',
+    currentAction: 'Writing tests.', risk: 'Client is untested.',
+    nextStep: 'Run the suite.', confidence: 'high',
+    generatedAt: 2_000, basedOnEventSeq: 4,
+  }
+}
+
+function task(overrides = {}) {
+  return {
+    sessionId: 'session-alpha',
+    title: 'Task board MVP',
+    projectPath: 'E:\\workspaces\\demo',
+    agentId: 'default',
+    state: 'running',
+    stateReason: { code: 'tool_running', tool: 'bash', turn: 2 },
+    startedAt: 1_000,
+    lastActiveAt: 4_000,
+    activeTurn: true,
+    turn: 2,
+    step: 1,
+    currentTool: { name: 'bash', callId: 'c1', startedAt: 3_000, argumentsSummary: 'npm test' },
+    lastTool: null,
+    todos: [
+      { content: 'read the spec', status: 'completed' },
+      { content: 'build the board', status: 'in_progress' },
+      { content: 'write docs', status: 'pending' },
+    ],
+    jobs: [
+      { id: 'j1', kind: 'bash', label: 'vite preview', status: 'running', settled: false, startedAt: 3_500 },
+    ],
+    deterministicSummary: 'tool bash running: npm test · todos 1/3 · 1 job running',
+    semanticSummary: summary(),
+    summaryStatus: 'ready',
+    freshness: { lastEventSeq: 4, historyIncomplete: false, stale: false },
+    live: true,
+    ...overrides,
+  }
+}
+
+const t = (key, params) => translate(zh, key, params)
+
+test('five columns render in the required order with counts and empty states', () => {
+  const tasks = [
+    task({ sessionId: 'a', state: 'running' }),
+    task({ sessionId: 'b', state: 'attention' }),
+    task({ sessionId: 'c', state: 'background' }),
+    task({ sessionId: 'd', state: 'continuable' }),
+    task({ sessionId: 'e', state: 'ended' }),
+  ]
+  const view = groupTasks(tasks, '')
+  assert.deepEqual(Array.from(view.columns.map((column) => column.state)), Array.from(STATE_ORDER))
+  assert.deepEqual(Array.from(view.columns.map((column) => column.count)), [1, 1, 1, 1, 1])
+  assert.deepEqual(JSON.parse(JSON.stringify(view.counts)), { running: 1, attention: 1, background: 1, continuable: 1, ended: 1 })
+  const empty = groupTasks([], '')
+  assert.deepEqual(Array.from(empty.columns.map((column) => column.count)), [0, 0, 0, 0, 0])
+  assert.equal(empty.total, 0)
+})
+
+test('search covers title, path, session id, semantic summary, and todos', () => {
+  const tasks = [
+    task({ sessionId: 'session-alpha', title: 'Alpha work' }),
+    task({ sessionId: 'session-beta', title: 'Beta work', projectPath: 'E:\\other' }),
+    task({ sessionId: 'session-gamma', title: 'Gamma work', semanticSummary: summary('unique summary needle'), todos: [] }),
+    task({ sessionId: 'session-delta', title: 'Delta work', semanticSummary: null, todos: [{ content: 'unique todo needle', status: 'pending' }] }),
+  ]
+  assert.deepEqual(Array.from(filterTasks(tasks, 'alpha').map((item) => item.sessionId)), ['session-alpha'])
+  assert.deepEqual(Array.from(filterTasks(tasks, 'other').map((item) => item.sessionId)), ['session-beta'])
+  assert.deepEqual(Array.from(filterTasks(tasks, 'session-gamma').map((item) => item.sessionId)), ['session-gamma'])
+  assert.deepEqual(Array.from(filterTasks(tasks, 'summary needle').map((item) => item.sessionId)), ['session-gamma'])
+  assert.deepEqual(Array.from(filterTasks(tasks, 'todo needle').map((item) => item.sessionId)), ['session-delta'])
+  assert.equal(filterTasks(tasks, 'missing').length, 0)
+  assert.equal(filterTasks(tasks, '  ').length, 4)
+})
+
+test('summary statuses drive the badge, retry affordance, and old-summary retention', () => {
+  const idle = summaryView(task({ semanticSummary: null, summaryStatus: 'idle' }), t)
+  assert.equal(idle.showSummary, false)
+  assert.equal(idle.canRequest, true)
+  assert.equal(idle.requestLabel, '生成摘要')
+  assert.equal(idle.statusLabel, '未生成')
+
+  const queued = summaryView(task({ summaryStatus: 'queued' }), t)
+  assert.equal(queued.busy, true)
+  assert.equal(queued.canRequest, false)
+  assert.equal(queued.statusLabel, '排队中')
+
+  const generating = summaryView(task({ summaryStatus: 'generating' }), t)
+  assert.equal(generating.showSummary, true)
+  assert.equal(generating.current.headline, 'Building the board')
+  assert.equal(generating.hint, '更新中，当前展示上一份摘要。')
+  assert.equal(generating.busy, true)
+
+  const failed = summaryView(task({ summaryStatus: 'failed' }), t)
+  assert.equal(failed.showSummary, true)
+  assert.equal(failed.tone, 'error')
+  assert.equal(failed.canRequest, true)
+  assert.equal(failed.requestLabel, '重试')
+  assert.equal(failed.hint, '最新一次生成失败，当前展示上一份摘要。')
+
+  const failedEmpty = summaryView(task({ semanticSummary: null, summaryStatus: 'failed' }), t)
+  assert.equal(failedEmpty.showSummary, false)
+  assert.equal(failedEmpty.emptyText, '摘要生成失败，可重试。')
+})
+
+test('card facts expose todo progress, running jobs, and a visible current tool', () => {
+  const item = task()
+  const todos = todoSummary(item, t)
+  assert.equal(todos.label, '1/3')
+  assert.equal(todos.inProgress, 'build the board')
+  const jobs = jobSummary(item, t)
+  assert.equal(jobs.running, 1)
+  assert.equal(jobs.failed, 0)
+  assert.equal(jobs.label, '1 运行 · 0 失败 · 共 1')
+  assert.equal(jobs.jobs[0].label, 'vite preview')
+  assert.equal(reasonText(item, t), 'bash 正在执行')
+  assert.equal(reasonText(task({ stateReason: { code: 'turn_error', turn: 3 } }), t), 'Turn 3 失败')
+  assert.equal(reasonText(task({ stateReason: { code: 'job_failed', jobLabel: 'build' } }), t), '后台任务失败：build')
+  assert.equal(reasonText(task({ stateReason: null }), t), '状态未知')
+})
+
+test('copy text names the summary and deterministic action without inventing a percentage', () => {
+  const text = copyText(task(), t)
+  assert.match(text, /Task board MVP/)
+  assert.match(text, /语义摘要/)
+  assert.match(text, /Building the board/)
+  assert.match(text, /当前动作: Writing tests\./)
+  assert.match(text, /下一步: Run the suite\./)
+  assert.match(text, /最近确定性动作/)
+  assert.equal(text.includes('%'), false)
+  assert.ok(Array.from(text).length <= 4_000)
+})
+
+test('long text is clipped by code point and ages are localized', () => {
+  assert.equal(Array.from(clip('x'.repeat(100), 10)).length, 10)
+  assert.equal(clip('short', 10), 'short')
+  assert.equal(formatAge(10_000, 10_000, t), '刚刚')
+  assert.equal(formatAge(10_000, 40_000, t), '30 秒前')
+  assert.equal(formatAge(10_000, 10_000 + 120_000, t), '2 分钟前')
+  assert.equal(formatAge(10_000, 10_000 + 2 * 3600_000, t), '2 小时前')
+  assert.equal(formatAge(0, 10_000, t), '未知')
+})
+
+test('server frames merge task and summary state without dropping the other half', () => {
+  const initial = [task()]
+  const upsert = applyServerEvent(initial, { type: 'upsert', task: task({ sessionId: 'session-beta', title: 'Beta' }) })
+  assert.equal(upsert.length, 2)
+  const patched = applyServerEvent(upsert, {
+    type: 'patch', sessionId: 'session-alpha',
+    patch: { currentTool: null, lastTool: { name: 'bash', ok: true, summary: 'ok' } },
+  })
+  assert.equal(patched[0].currentTool, null)
+  assert.equal(patched[0].semanticSummary.headline, 'Building the board')
+  const generating = applyServerEvent(patched, {
+    type: 'summary', sessionId: 'session-alpha',
+    semanticSummary: summary('still old'), summaryStatus: 'generating',
+  })
+  assert.equal(generating[0].semanticSummary.headline, 'still old')
+  assert.equal(generating[0].summaryStatus, 'generating')
+  const removed = applyServerEvent(generating, { type: 'remove', sessionId: 'session-beta' })
+  assert.equal(removed.length, 1)
+  const snapshot = applyServerEvent(removed, { type: 'snapshot', tasks: [] })
+  assert.equal(snapshot.length, 0)
+  assert.equal(applyServerEvent(initial, { type: 'unknown' }), initial)
+})
+
+test('the client API fetches state and posts a manual summary request', async () => {
+  const calls = []
+  const client = createClientApi(async (url, options) => {
+    calls.push({ url, options })
+    if (url === api.STATE_ROUTE) {
+      return { ok: true, status: 200, json: async () => ({ ok: true, tasks: [task()] }) }
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true, sessionId: 'session-alpha', summaryStatus: 'queued' }) }
+  })
+  assert.equal((await client.refresh())[0].sessionId, 'session-alpha')
+  assert.equal((await client.requestSummary('session-alpha')).summaryStatus, 'queued')
+  assert.equal(calls[0].url, '/task-board/state')
+  assert.equal(calls[0].options.credentials, 'same-origin')
+  assert.equal(calls[1].url, '/task-board/summary')
+  assert.equal(calls[1].options.method, 'POST')
+  assert.deepEqual(JSON.parse(calls[1].options.body), { sessionId: 'session-alpha' })
+  assert.equal(typeof calls[0].options.signal.aborted, 'boolean')
+  assert.equal(REQUEST_TIMEOUT_MS, 10_000)
+})
+
+test('the client API rejects HTTP failures and invalid payloads', async () => {
+  const badStatus = createClientApi(async () => ({ ok: false, status: 500, json: async () => ({}) }))
+  await assert.rejects(badStatus.refresh())
+  const badPayload = createClientApi(async () => ({ ok: true, status: 200, json: async () => ({ ok: true }) }))
+  await assert.rejects(badPayload.refresh())
+})
+
+test('the mount registers the main panel, the sidebar launcher at order 30, and both dictionaries', () => {
+  const registrations = []
+  const locales = []
+  const effects = []
+  const opened = []
+  let css = ''
+  const ctx = {
+    styles: { insert: (value) => { css = value; return () => {} } },
+    locale: {
+      register: (ns, dictionaries) => { locales.push({ ns, dictionaries }); return () => {} },
+      bind: () => t,
+    },
+    effect: (fn) => { const dispose = fn(); effects.push(dispose); return dispose },
+    slots: {
+      inject: (_name, fn) => fn(),
+      register: (meta, component) => { registrations.push({ meta, component }); return () => {} },
+    },
+    uiWorkspace: { openSession: (id) => opened.push(id) },
+  }
+  mount.apply(ctx)
+  assert.deepEqual(Array.from(mount.inject), ['slots', 'locale', 'uiWorkspace'])
+  assert.equal(registrations.length, 2)
+  const main = registrations.find((entry) => entry.meta.name === 'main')
+  const sidebar = registrations.find((entry) => entry.meta.name === 'sidebar.panellist')
+  assert.equal(main.meta.key, 'task-board')
+  assert.equal(sidebar.meta.id, 'task-board')
+  assert.equal(sidebar.meta.order, 30)
+  assert.equal(sidebar.meta.label(), '任务')
+  const injected = main.meta.inject()
+  injected.openSession('session-alpha')
+  assert.deepEqual(opened, ['session-alpha'])
+  assert.equal(locales[0].ns, 'task-board')
+  assert.ok(locales[0].dictionaries.zh)
+  assert.ok(locales[0].dictionaries.en)
+  assert.match(css, /--dsw-alias-/)
+  assert.equal(effects.length, 2)
+})
+
+test('the shipped dictionaries and locale files stay identical in both directions', async () => {
+  assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort())
+  for (const lang of ['zh', 'en']) {
+    const disk = JSON.parse(await readFile(new URL(`../locale/${lang}.json`, import.meta.url), 'utf8'))
+    assert.deepEqual(Object.keys(disk).sort(), Object.keys(api[lang]).sort())
+    for (const [key, value] of Object.entries(api[lang])) assert.equal(disk[key], value, `${lang}:${key}`)
+  }
+  const missing = Object.keys(zh).filter((key) => translate(en, key) === key)
+  assert.deepEqual(missing, [])
+})
+
+test('the stylesheet uses DSH theme variables and no literal colors', () => {
+  assert.match(CSS, /var\(--dsw-alias-bg-base\)/)
+  assert.match(CSS, /var\(--dsw-alias-label-primary\)/)
+  assert.match(CSS, /var\(--dsw-alias-state-error-primary\)/)
+  assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(CSS), false)
+  assert.match(CSS, /@media \(max-width:\s*760px\)/)
+  assert.match(CSS, /grid-template-columns:\s*1fr/)
+})
+
+test('both locales name every board state and summary status', () => {
+  for (const dictionary of [zh, en]) {
+    for (const state of STATE_ORDER) assert.equal(typeof dictionary['state.' + state], 'string')
+    for (const status of ['idle', 'queued', 'generating', 'ready', 'failed']) {
+      assert.equal(typeof dictionary['summary.status.' + status], 'string')
+    }
+  }
+})
