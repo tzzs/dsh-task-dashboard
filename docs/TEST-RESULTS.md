@@ -1,0 +1,56 @@
+# Test Results
+
+## Windows 11 native
+
+Node `v24.19.0`, npm `11.17.0`.
+
+```powershell
+cd E:\workspaces\dsh-task-board
+npm test
+```
+
+Result: `105` tests, `105` passed, `0` failed.
+
+```powershell
+npm run test:client
+```
+
+Result: `13` tests, `13` passed, `0` failed. The client tests load the shipped `client.js` in a Node VM with a fake module loader, React, fetch, and EventSource.
+
+Syntax check:
+
+```powershell
+node --check index.js
+node --check client.js
+```
+
+Result: no syntax errors.
+
+## WSL Ubuntu 24.04.4 LTS
+
+Kernel `6.18.33.2-microsoft-standard-WSL2`, Node `v24.19.0`, npm `11.17.0`.
+
+```bash
+export PATH="$HOME/node-v24.19.0-linux-x64/bin:$PATH"
+cd /mnt/e/workspaces/dsh-task-board
+npm test
+```
+
+Result: `105` tests, `105` passed, `0` failed.
+
+The first WSL run exposed one test that assumed Windows path semantics for `DSH_HOME`. The product code was correct; the assertion was not portable. The test now resolves the configured path with `node:path` on the host platform. The rerun above is the fixed result.
+
+## What the suite covers
+
+- Reducer: turn start and end, current tool, todo counts, job registration and settlement in both orders, missing settlement, duplicates, sequence gaps, failures and blocks, cancellation, empty sessions, title fallback, freshness.
+- Summary service: prompt inputs, route fallback, strict JSON, missing fields, invalid JSON, timeout, cancellation, provider errors, incomplete streams, secrets, truncation, confidence.
+- Scheduler: immediate and debounced triggers, one in-flight request per session, dirty re-runs, global concurrency, disposal, cancellation, timeout, status transitions.
+- Store: upsert and patch deltas, separate summary deltas, persisted summary seeding, plugin-record fold, disposal, restore truncation, subagent exclusion, ordering.
+- Persistence: atomic writes, corrupt files, record cap, removal, redaction, environment paths.
+- HTTP and SSE: state, request fence, method checks, body limits, summary validation, snapshot and delta frames, reconnect, client cap, heartbeat, broken-client isolation.
+- Client: five columns, search across all required fields, summary states, old-summary retention, manual retry, open-session wiring, locale parity, theme variables, long text.
+- Host: route registration, live session ingest, event forwarding, cleanup.
+
+## Not automated
+
+The real DSH manual acceptance is documented in [MANUAL-ACCEPTANCE.md](MANUAL-ACCEPTANCE.md). It covers a live DSH web profile, five real sessions, real LM summaries, Chinese and English UI, search, and restart recovery. The screenshots in `docs/screenshots/` are from that run.

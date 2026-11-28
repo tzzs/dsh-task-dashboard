@@ -1,0 +1,150 @@
+# Architecture
+
+Task Board is one DSH bundle with a host half (`index.js`, `lib/`) and a browser half (`client.js`). It reads session events, never writes them, and never changes DSH core.
+
+```
+DSH session events
+  session/created, session/event, session/disposed
+        |
+        v
+  Task store (lib/store.js)
+        |  pure reducer (lib/reducer.js)
+        |  per-session facts
+        v
+  Summary scheduler (lib/summary/scheduler.js)
+        |  important events / debounce / dirty flag
+        v
+  LM summary service (lib/summary/service.js)
+        |  ctx.llm.prepareCall, strict JSON
+        v
+  Summary store (<DSH_HOME>/task-board/summaries.json)
+        |
+        v
+  HTTP + SSE (lib/http/routes.js, lib/http/sse.js)
+        |
+        v
+  Kanban client (client.js)
+```
+
+## Modules
+
+| File | Responsibility |
+| --- | --- |
+| `index.js` | Cordis entry. Registers three routes, subscribes to session events, wires the store, scheduler, persistence, and restore. |
+| `lib/constants.js` | State vocabulary, route paths, bounds, defaults. |
+| `lib/redact.js` | Secret redaction, Unicode-safe truncation, one-line normalization. |
+| `lib/reducer.js` | Pure session-event reducer and the `TaskSnapshot` projection. |
+| `lib/store.js` | Per-session facts, summary state, change deltas, lifecycle. |
+| `lib/restore.js` | Best-effort restore of persisted sessions through `ctx.sessionQuery`. |
+| `lib/persistence.js` | Atomic JSON store for the current and previous summary per session. |
+| `lib/summary/prompt.js` | Bounded model input, system prompt, user prompt. |
+| `lib/summary/parse.js` | Strict JSON parser, schema validation, summary sanitization. |
+| `lib/summary/service.js` | Route selection, timeout, cancellation, stream assembly. |
+| `lib/summary/scheduler.js` | Per-session queue, one in-flight request, dirty flag, global fan-out cap. |
+| `lib/http/routes.js` | Request fence, body bounds, state, SSE, summary endpoints. |
+| `lib/http/sse.js` | Named SSE frames, heartbeat, client cap, teardown. |
+| `client.js` | Main panel, sidebar entry, five-column board, search, summary states, SSE client. |
+
+## Event collection
+
+`index.js` subscribes to the Host session feed:
+
+- `session/created`: ingest a newly live session.
+- `session/event`: apply one committed event and classify it for the scheduler.
+- `session/disposed`: cancel pending summary work and mark the task as restored or remove it when it cannot be persisted.
+
+At plugin load, every live session from `ctx.sessions.list()` is ingested. Persisted sessions are then restored through `ctx.sessionQuery.listSessions()` and `readSession()`. Restoration is capped at 50 cold sessions. A cold log is capped at 2000 events, keeping the tail. A truncated or unreadable log is marked with `freshness.historyIncomplete`; an unreadable log also becomes `attention` with `history_unavailable`.
+
+The reducer ignores duplicates and older sequence numbers. A forward sequence gap marks history incomplete. Unknown events advance the sequence and freshness without changing state. Subagent sessions are excluded.
+
+## State model
+
+The reducer owns facts, not presentation text. `buildSnapshot` derives the board state from facts and the separately owned summary state.
+
+Priority:
+
+1. A failed, blocked, max-token, interrupted, failed-job, or failed-tool condition is `attention`.
+2. An active turn or pending tool call is `running`.
+3. A turn that ended normally while a job is still running is `background`.
+4. A normally completed turn with no running job is `continuable`.
+5. An explicit cancellation or fork-only end is `ended`.
+
+The ordering is deliberate. `turn/end` does not settle jobs. `job/settled` may arrive after `turn/end`. A job without a settlement stays `settled: false`, and the client labels it as incomplete when the turn is no longer active. The board never computes a completion percentage.
+
+## Summary pipeline
+
+Inputs are assembled from the goal, current state, turn and step, current and last tool, todos, jobs, up to 8 recent key events, a bounded assistant excerpt, and the previous summary. Every field is redacted and bounded before it reaches the prompt. The total input is capped at 12000 characters, inside the 4000 to 6000 token budget.
+
+Route selection is dynamic:
+
+1. The target session's latest `request/header` route.
+2. `ctx.agentDefaultModel.currentSelection()`.
+3. Any live session's latest request route.
+
+No vendor, model name, or API key is hardcoded. The service uses `ctx.llm.prepareCall` and the prepared stream. It does not invoke tools or mutate a session.
+
+Triggering:
+
+- Immediate: turn start, turn end, todo changes that alter completed or in-progress counts, job registration, job settlement, tool error.
+- Batched: 6 ordinary key events or 25 seconds without an update.
+- Session end: the turn end event is the final summary trigger.
+
+Concurrency:
+
+- One request per session.
+- New events set a dirty flag while a request is running.
+- A dirty session starts a second pass when the first settles.
+- The old summary stays visible while `summaryStatus` is `generating`.
+- At most two summaries run globally.
+- Plugin unload aborts in-flight requests and clears timers.
+
+Failures keep the previous summary and set `summaryStatus` to `failed`. The client exposes a retry. Provider error detail never reaches the UI.
+
+## Persistence
+
+Successful summaries are written to `<DSH_HOME>/task-board/summaries.json` with a temporary file and an atomic rename. The file holds only the current and previous summary per session, capped at 200 sessions. It never holds logs, prompts, tool output, or transcripts. A missing or corrupt file is an empty store. The plugin does not append session events, which keeps every session log read-only and avoids the non-ignorable-event failure mode.
+
+## HTTP and SSE
+
+Every route calls `connection.requestRejection` when the Connection service is mounted. Methods, content types, and body size are checked. Replies never contain internal error detail.
+
+- `GET /task-board/state`: version, generation time, tasks.
+- `GET /task-board/events`: SSE snapshot plus `upsert`, `patch`, `summary`, and `remove` frames.
+- `POST /task-board/summary`: manual summary request for one session, deduplicated by the scheduler.
+
+SSE uses a 20 second heartbeat, caps concurrent clients at 20, and closes cleanly on plugin unload.
+
+## Client
+
+The browser half registers `main` with key `task-board` and `sidebar.panellist` with id `task-board` and order 30. It uses the DSH slot, locale, and workspace navigation services. The board has five columns, per-column counts, search across title, path, session id, summary, todo content, and tool and job labels, a live connection indicator, and empty and offline states.
+
+Cards show the deterministic action, the LM summary, a summary status badge, todo counts, job status, the current or last tool, risk and next step when expanded, and the data-integrity markers. The deterministic text is always labeled separately and is never presented as a semantic summary.
+
+All colors come from `--dsw-alias-*` theme variables. State is conveyed by text and a glyph, not color alone. Long text is clamped in the card and available in the expanded detail or tooltip.
+
+## DSH interfaces used
+
+- `ctx.sessions.list`, `session/created`, `session/event`, `session/disposed`.
+- `session.header`, `session.snapshotEvents()`, `session.requestHeader()`.
+- `ctx.sessionQuery.listSessions()` and `readSession()` when mounted.
+- `ctx.webServer.register({ kind: 'exact', path, handler })`.
+- `ctx.get('connection').requestRejection(req)`.
+- `ctx.llm.prepareCall(config, signal)` and the prepared stream.
+- `ctx.get('agentDefaultModel').currentSelection()` when mounted.
+- Client: `ctx.slots`, `ctx.locale`, `ctx.uiWorkspace.openSession`, `ctx.styles`.
+
+## Failure behavior
+
+- One malformed session or event cannot stop other sessions.
+- A log read failure keeps a card with an incomplete-history marker.
+- A summary failure keeps the previous summary and offers retry.
+- A missing model route is a failed summary, never a rule-generated substitute.
+- SSE write failures remove only the broken client.
+
+## Known limits
+
+- Subagent sessions are not board tasks.
+- Persisted sessions older than the 50 most recent are not restored.
+- Cold restore keeps the tail of very long logs and marks them incomplete.
+- Archived-workspace state is not consulted; explicit cancellation is the only ended signal from the event log.
+- The LM summary is only as good as the bounded facts; low confidence is surfaced rather than hidden.
