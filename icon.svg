@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none" role="img" aria-label="Task Board">
+  <defs>
+    <linearGradient id="tb-icon-board" x1="5" y1="7" x2="31" y2="30" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6FA8F2"/>
+      <stop offset="1" stop-color="#4D6BD8"/>
+    </linearGradient>
+    <linearGradient id="tb-icon-check" x1="20" y1="18" x2="29" y2="27" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8BE0C4"/>
+      <stop offset="1" stop-color="#3CB58A"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="7" width="28" height="22" rx="5" fill="url(#tb-icon-board)"/>
+  <path d="M12.5 11v14M21 11v14" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="1.6"/>
+  <path d="M7.8 13.2h1.5M16.2 13.2h1.5M24.4 13.2h1.5" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+  <circle cx="24.5" cy="22.5" r="6.2" fill="url(#tb-icon-check)" stroke="#FFFFFF" stroke-width="1.4"/>
+  <path d="m22 22.6 1.7 1.7 3.4-3.6" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

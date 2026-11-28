@@ -1,0 +1,8 @@
+node_modules/
+coverage/
+dist/
+.audit/
+decisions.tsv
+*.tgz
+.DS_Store
+.dsh-test/
