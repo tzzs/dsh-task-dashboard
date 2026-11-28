@@ -1,7 +1,7 @@
 # DSH 任务看板
 
 [![CI](https://github.com/tzzs/dsh-task-board/actions/workflows/ci.yml/badge.svg)](https://github.com/tzzs/dsh-task-board/actions/workflows/ci.yml)
-[![npm version](https://img.shields.io/npm/v/@tzzs/dsh-task-board.svg)](https://www.npmjs.com/package/@tzzs/dsh-task-board)
+[![npm version](https://img.shields.io/npm/v/@tanzz/dsh-task-board.svg)](https://www.npmjs.com/package/@tanzz/dsh-task-board)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/tzzs/dsh-task-board/blob/main/LICENSE)
 
 把多个 DeepSeek Harness 会话汇总成五列看板，并用会话自己的模型生成简短、可信的进展摘要。
@@ -33,10 +33,10 @@ v0.1 的核心是 LM 语义摘要。确定性动作行说明刚刚发生了什�
 
 ### 从 npm 安装
 
-包名是 `@tzzs/dsh-task-board`。首次 npm 发版后可用。
+包名是 `@tanzz/dsh-task-board`。首次 npm 发版后可用。
 
 ```bash
-dsh plugin --profile web add @tzzs/dsh-task-board
+dsh plugin --profile web add @tanzz/dsh-task-board
 dsh --profile web --port 0
 ```
 
@@ -140,7 +140,7 @@ npm run package:check  # npm pack 的实际内容
 2. 合并 release PR，Release Please 会创建版本 tag 和 GitHub Release。
 3. `Publish npm package` workflow 在 release published 时运行，检查 tag 后执行 `npm publish --access public --provenance`。
 
-发布 job 需要仓库 secret `NPM_TOKEN`，并且 token 对 `@tzzs` scope 有发布权限。Provenance 还要求仓库公开，workflow 需要 `id-token: write`。
+发布 job 需要仓库 secret `NPM_TOKEN`，并且 token 对 `@tanzz` scope 有发布权限。Provenance 还要求仓库公开，workflow 需要 `id-token: write`。
 
 ## 文档
 

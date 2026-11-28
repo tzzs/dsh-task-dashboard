@@ -51,7 +51,7 @@ jobs:
         shell: bash
         run: |
           if [[ -z "$NPM_TOKEN" ]]; then
-            echo "NPM_TOKEN is not configured in this repository. Add a granular npm token with publish access to @tzzs as a repository secret, then rerun this job." >&2
+            echo "NPM_TOKEN is not configured in this repository. Add a granular npm token with publish access to @tanzz as a repository secret, then rerun this job." >&2
             exit 1
           fi
       - name: Publish
