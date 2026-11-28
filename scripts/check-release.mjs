@@ -63,7 +63,7 @@ for (const path of pkg.files) {
 for (const path of ['index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'locale/zh.json', 'locale/en.json', 'LICENSE', 'README.md', 'README.zh.md', 'CHANGELOG.md']) {
   await access(new URL(path, root))
 }
-const license = await readFile(new URL('LICENSE', root), 'utf8')
+const license = (await readFile(new URL('LICENSE', root), 'utf8')).replace(/\r\n/g, '\n')
 assert.match(license, /^MIT License\n/, 'the repository license must stay MIT')
 const patch = await readFile(new URL('cordis.patch.yml', root), 'utf8')
 assert.match(patch, /@tzzs\/dsh-task-board/, 'the bundle patch must name the published package')
