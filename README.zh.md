@@ -1,8 +1,12 @@
 # DSH 任务看板
 
+[![CI](https://github.com/tzzs/dsh-task-board/actions/workflows/ci.yml/badge.svg)](https://github.com/tzzs/dsh-task-board/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/@tzzs/dsh-task-board.svg)](https://www.npmjs.com/package/@tzzs/dsh-task-board)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/tzzs/dsh-task-board/blob/main/LICENSE)
+
 把多个 DeepSeek Harness 会话汇总成五列看板，并用会话自己的模型生成简短、可信的进展摘要。
 
-![任务看板](docs/screenshots/board-zh.png)
+![任务看板](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh.png)
 
 ## 为什么做
 
@@ -25,32 +29,61 @@ v0.1 的核心是 LM 语义摘要。确定性动作行说明刚刚发生了什�
 
 ## 安装
 
-这是本地 DSH 插件。把插件加入一个 profile：
+有两条安装路径，最终都会把同一个 bundle 注册到 DSH profile。
 
-```powershell
+### 从 npm 安装
+
+包名是 `@tzzs/dsh-task-board`。首次 npm 发版后可用。
+
+```bash
+dsh plugin --profile web add @tzzs/dsh-task-board
+dsh --profile web --port 0
+```
+
+### 从本地目录 link
+
+开发插件或运行未发布 commit 时使用。
+
+```bash
 dsh plugin --profile web add 'E:\workspaces\dsh-task-board'
 dsh --profile web --port 0
 ```
 
+在 POSIX 系统上把路径换成 `/path/to/dsh-task-board`。DSH 的 profile 管理使用 pnpm，corepack 可以提供。如果要做隔离验收，先设置 `DSH_HOME` 再执行这两条命令。
+
 打开命令输出的 URL，然后在侧边栏选择「任务」。插件注册一个主面板和一个 order 为 30 的侧边栏入口。
 
-如果要做隔离验收，先设置 `DSH_HOME`：
+## 使用说明
 
-```powershell
-$env:DSH_HOME = 'E:\workspaces\dsh-task-board\.dsh-test'
-dsh plugin --profile web add 'E:\workspaces\dsh-task-board'
-dsh --profile web --port 0 --no-open
-```
+在侧边栏选择「任务」进入看板。看板有五列。
 
-## 摘要怎么生成
+| 列 | 含义 |
+| --- | --- |
+| 执行中 | turn 或工具调用正在进行。 |
+| 需要关注 | turn、工具或后台 Job 失败，turn 被中断，或历史不完整。 |
+| 后台执行 | 主 turn 已结束，但后台 Job 仍在运行。 |
+| 可继续 | 最近 turn 正常完成，没有运行中的 Job。 |
+| 已结束 | 会话被明确取消或归档。 |
 
-Host 把每个会话归约成有界事实。摘要服务按以下顺序选择模型路由：
+每张卡片展示 Session 标题、项目路径、Agent、状态和原因、turn 和 step、当前或最近工具、Todo 进度、后台 Job 状态、开始和最近活跃时间、最近确定性动作，以及语义摘要。展开卡片可以看到 `currentAction`、`risk`、`nextStep`、`confidence`、生成时间、Job 明细和 Todo 列表。还没有摘要的卡片也可以展开 Job 和 Todo 明细。
+
+搜索框匹配 Session 标题、项目路径、Session ID、摘要内容、Todo 内容、工具名和 Job 标签。顶部连接状态显示 SSE 是否在线。摘要失败时保留上一份摘要并显示重试。摘要可用时提供手动重新生成。
+
+### 配置 LM 摘要
+
+任务看板不需要新的 API Key，也不引入独立模型服务。它使用 DSH profile 里已有的模型能力：
 
 1. 目标会话最新的 `request/header` 路由。
 2. Profile 的 `agentDefaultModel`。
 3. 任意在线会话的最新路由。
 
-然后调用 `ctx.llm.prepareCall`，流式读取模型输出，只接受严格 JSON 对象。代码里没有供应商绑定、没有硬编码模型名，也不需要额外 API Key。
+代码里没有供应商绑定、没有硬编码模型名、没有密钥。如果找不到可用路由，卡片显示摘要失败和重试，绝不会用规则文本冒充 LM 摘要。
+
+摘要保存在 `<DSH_HOME>/task-board/summaries.json`，最多 200 个会话。插件不会向会话日志追加事件。
+
+## 摘要怎么生成
+
+Host 把每个会话归约成有界事实，然后调用 `ctx.llm.prepareCall`，流式读取模型输出，只接受严格 JSON 对象。
 
 触发策略刻意保守：
 
@@ -74,33 +107,47 @@ Host 把每个会话归约成有界事实。摘要服务按以下顺序选择模
 
 | 中文 | English |
 | --- | --- |
-| ![中文看板](docs/screenshots/board-zh.png) | ![英文看板](docs/screenshots/board-en.png) |
-| ![展开摘要](docs/screenshots/board-zh-expanded.png) | ![英文展开摘要](docs/screenshots/board-en-expanded.png) |
+| ![中文看板](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh.png) | ![英文看板](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-en.png) |
+| ![展开摘要](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh-expanded.png) | ![英文展开摘要](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-en-expanded.png) |
 
 搜索和重启恢复：
 
-![按摘要搜索](docs/screenshots/board-zh-search.png)
+![按摘要搜索](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh-search.png)
 
-![重启恢复](docs/screenshots/board-restart.png)
+![重启恢复](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-restart.png)
 
 ## 开发
 
-Host 和 Client 都是纯 ESM，没有构建步骤，也不在运行时依赖 DSH 包。
+Host 和 Client 都是纯 ESM，没有编译步骤，也不在运行时依赖 DSH 包。`prepack` 会在 npm 打包前跑语法检查。
 
 ```bash
+npm ci
+npm run typecheck      # 对运行时、脚本和测试做 node --check
 npm test               # 全部测试
 npm run test:client    # 只跑浏览器半侧测试
-npm run sync-locale    # 从 client.js 重新生成 locale/*.json
-node --check client.js
+npm run check          # typecheck + 全部测试
+npm run release:check  # manifest、lockfile 和 release 配置一致性
+npm run package:check  # npm pack 的实际内容
 ```
 
 测试直接导入源码。Client 测试在 Node VM 中加载 `client.js`，注入假的 module loader、React、fetch 和 EventSource，跑的是最终发布的 factory。
 
+## 发版
+
+仓库使用 [Release Please](https://github.com/googleapis/release-please) 和 Conventional Commits。
+
+1. 合并改动到 `main`，Release Please 会打开或更新 release PR。
+2. 合并 release PR，Release Please 会创建版本 tag 和 GitHub Release。
+3. `Publish npm package` workflow 在 release published 时运行，检查 tag 后执行 `npm publish --access public --provenance`。
+
+发布 job 需要仓库 secret `NPM_TOKEN`，并且 token 对 `@tzzs` scope 有发布权限。Provenance 还要求仓库公开，workflow 需要 `id-token: write`。
+
 ## 文档
 
-- [架构](docs/ARCHITECTURE.md)
-- [事件与接口契约](docs/EVENT-CONTRACT.md)
-- [真机验收](docs/MANUAL-ACCEPTANCE.md)
+- [架构](https://github.com/tzzs/dsh-task-board/blob/main/docs/ARCHITECTURE.md)
+- [事件与接口契约](https://github.com/tzzs/dsh-task-board/blob/main/docs/EVENT-CONTRACT.md)
+- [真机验收](https://github.com/tzzs/dsh-task-board/blob/main/docs/MANUAL-ACCEPTANCE.md)
+- [测试结果](https://github.com/tzzs/dsh-task-board/blob/main/docs/TEST-RESULTS.md)
 
 ## 已知限制
 

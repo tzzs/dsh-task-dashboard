@@ -1,8 +1,12 @@
 # DSH Task Board
 
+[![CI](https://github.com/tzzs/dsh-task-board/actions/workflows/ci.yml/badge.svg)](https://github.com/tzzs/dsh-task-board/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/@tzzs/dsh-task-board.svg)](https://www.npmjs.com/package/@tzzs/dsh-task-board)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/tzzs/dsh-task-board/blob/main/LICENSE)
+
 A Task Board bundle for DeepSeek Harness that turns many sessions into one five-column board and asks the session's own model for a short, honest progress summary.
 
-![Task Board, Chinese UI](docs/screenshots/board-zh.png)
+![Task Board, Chinese UI](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh.png)
 
 ## Why
 
@@ -25,32 +29,61 @@ The core of v0.1 is the LM semantic summary. A deterministic action line tells y
 
 ## Install
 
-The bundle is a local DSH plugin. Add it to a profile:
+There are two install paths. Both register the same bundle in a DSH profile.
 
-```powershell
+### From npm
+
+The package is published as `@tzzs/dsh-task-board`. This path is available after the first npm release.
+
+```bash
+dsh plugin --profile web add @tzzs/dsh-task-board
+dsh --profile web --port 0
+```
+
+### From a local checkout
+
+Use this while developing the plugin or when you want to run an unreleased commit.
+
+```bash
 dsh plugin --profile web add 'E:\workspaces\dsh-task-board'
 dsh --profile web --port 0
 ```
 
+On POSIX, use `/path/to/dsh-task-board`. DSH profile management uses pnpm, which corepack can provide. For an isolated acceptance profile, set `DSH_HOME` before the two commands.
+
 Open the printed URL, then choose `Tasks` / `任务` in the sidebar. The plugin registers a main panel and a sidebar entry at order 30.
 
-For an isolated acceptance profile, set `DSH_HOME` first:
+## Usage
 
-```powershell
-$env:DSH_HOME = 'E:\workspaces\dsh-task-board\.dsh-test'
-dsh plugin --profile web add 'E:\workspaces\dsh-task-board'
-dsh --profile web --port 0 --no-open
-```
+Choose `Tasks` / `任务` in the sidebar. The board has five columns.
 
-## How summaries are produced
+| Column | Meaning |
+| --- | --- |
+| Running | A turn or tool call is active. |
+| Needs attention | A turn, tool, or background job failed, the turn was interrupted, or history is incomplete. |
+| Background | The main turn ended, but a background job is still running. |
+| Ready to continue | The last turn completed and no job is running. |
+| Ended | The session was explicitly cancelled or archived. |
 
-The Host reduces each session into bounded facts. The summary service picks a model route in this order:
+Each card shows the session title, project path, agent, state and reason, turn and step, current or last tool, todo progress, background job status, start and last-active time, the latest deterministic action, and the semantic summary. Expand a card for `currentAction`, `risk`, `nextStep`, `confidence`, the generation time, job details, and the todo list. A card with no summary yet can still expand its job and todo details.
+
+Use the search box to match a session title, project path, session id, summary text, todo content, tool name, or job label. The connection indicator shows the live SSE state. A failed summary keeps the previous text and offers a retry. A ready summary offers manual regeneration.
+
+### Configure LM summaries
+
+Task Board does not need a new API key or a separate model service. It uses the model capability already available in the DSH profile:
 
 1. The target session's latest `request/header` route.
 2. `agentDefaultModel` from the profile.
 3. Any live session's latest route.
 
-It calls `ctx.llm.prepareCall`, streams the response, and accepts only a strict JSON object. There is no vendor binding, no model name in the code, and no extra API key.
+No vendor, model name, or key is hardcoded. If no route can be prepared, the card shows a failed summary with a retry button. Rule-built text is never presented as an LM summary.
+
+Summaries are stored in `<DSH_HOME>/task-board/summaries.json`, capped at 200 sessions. The plugin never appends to a session log.
+
+## How summaries are produced
+
+The Host reduces each session into bounded facts. It calls `ctx.llm.prepareCall`, streams the response, and accepts only a strict JSON object.
 
 Triggers are deliberately sparse:
 
@@ -74,33 +107,47 @@ If the model fails, the previous summary stays and the card shows a retry. The m
 
 | Chinese | English |
 | --- | --- |
-| ![Chinese board](docs/screenshots/board-zh.png) | ![English board](docs/screenshots/board-en.png) |
-| ![Expanded summary](docs/screenshots/board-zh-expanded.png) | ![Expanded summary in English](docs/screenshots/board-en-expanded.png) |
+| ![Chinese board](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh.png) | ![English board](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-en.png) |
+| ![Expanded summary](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh-expanded.png) | ![Expanded summary in English](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-en-expanded.png) |
 
 Search and restart recovery:
 
-![Search by summary](docs/screenshots/board-zh-search.png)
+![Search by summary](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh-search.png)
 
-![Restart recovery](docs/screenshots/board-restart.png)
+![Restart recovery](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-restart.png)
 
 ## Development
 
-The host and client are plain ESM. There is no build step and no runtime dependency on DSH packages.
+The host and client are plain ESM. There is no compile step and no runtime dependency on DSH packages. `prepack` runs the syntax gate before npm packs the tarball.
 
 ```bash
+npm ci
+npm run typecheck      # node --check over runtime, scripts, and tests
 npm test               # all tests
 npm run test:client    # browser-half tests only
-npm run sync-locale    # regenerate locale/*.json from client.js
-node --check client.js
+npm run check          # typecheck + all tests
+npm run release:check  # manifest, lockfile, and release config consistency
+npm run package:check  # exact npm pack contents
 ```
 
 Tests import the source directly. The client tests load `client.js` in a Node VM with a fake module loader, React, fetch, and EventSource, so the shipped factory is what runs.
 
+## Releases
+
+The repository uses [Release Please](https://github.com/googleapis/release-please) with Conventional Commits.
+
+1. Merge a change to `main`. Release Please opens or updates a release PR.
+2. Merge the release PR. Release Please creates the version tag and GitHub Release.
+3. The `Publish npm package` workflow runs on the published release, checks the tag, and runs `npm publish --access public --provenance`.
+
+The publish job needs a repository secret named `NPM_TOKEN` with publish access to the `@tzzs` scope. Provenance also needs the repository to be public and the workflow to have `id-token: write`.
+
 ## Documentation
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [Event and wire contract](docs/EVENT-CONTRACT.md)
-- [Manual acceptance](docs/MANUAL-ACCEPTANCE.md)
+- [Architecture](https://github.com/tzzs/dsh-task-board/blob/main/docs/ARCHITECTURE.md)
+- [Event and wire contract](https://github.com/tzzs/dsh-task-board/blob/main/docs/EVENT-CONTRACT.md)
+- [Manual acceptance](https://github.com/tzzs/dsh-task-board/blob/main/docs/MANUAL-ACCEPTANCE.md)
+- [Test results](https://github.com/tzzs/dsh-task-board/blob/main/docs/TEST-RESULTS.md)
 
 ## Known limits
 
