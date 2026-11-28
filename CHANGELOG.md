@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. Release Please updates this file.
 
+## [0.2.2](https://github.com/tzzs/dsh-task-board/compare/v0.2.1...v0.2.2) (2026-11-28)
+
+
+### Bug Fixes
+
+* **client:** keep task board cards content-sized with token spacing ([#6](https://github.com/tzzs/dsh-task-board/issues/6)) ([c9522e0](https://github.com/tzzs/dsh-task-board/commit/c9522e0a23b30953d6ce00b87ba7b56bc1b44342))
+
 ## [0.2.1](https://github.com/tzzs/dsh-task-board/compare/v0.2.0...v0.2.1) (2026-11-28)
 
 
