@@ -22,11 +22,15 @@ The server prints a tokenized URL. The browser opened it, then the Task Board wa
 
 | Session | How it was produced | Observed state |
 | --- | --- | --- |
-| Ask User About Report Continuation | Agent called `ask_user_question` and waited for an answer | `执行中` / `Running` |
+| Confirm readiness to proceed | Agent called `ask_user_question` and waited for an answer | `执行中` / `Running` |
 | Start background bash job | Background job was requested and inherited a sandbox ACL failure | `需要关注` / `Needs attention` |
-| Run background sleep command | A 600 second pwsh background job was started with `danger-full-access`; the turn ended immediately | `后台执行` / `Background`, later `可继续` after settlement |
+| Ask User About Report Continuation | An earlier ask-user turn was orphaned by a DSH restart | `需要关注` / `Needs attention`, `Turn 1 被中断` |
+| Start background PowerShell sleep job | A 900 second pwsh background job was started with `danger-full-access`; the turn ended immediately | `后台执行` / `Background` |
+| Run background sleep command | Earlier 180 and 600 second pwsh jobs completed | `可继续` / `Ready to continue` |
 | Run sleep 120 in foreground | Foreground pwsh sleep completed and the agent replied | `可继续` / `Ready to continue` |
 | Confirm continuing the long report | A turn was stopped while the model was streaming an essay | `已结束` / `Ended` |
+
+Two empty sessions were also present after the restart. They show the empty-session state and the generate-summary action.
 
 The environment's workspace sandbox could not apply its Windows ACL grant on the OneDrive-backed workspace. Jobs that needed file access therefore failed before execution. The failed job was kept as a real attention case. Background jobs that needed to run were approved once with `danger-full-access`, which is the host's documented escalation. This is an environment constraint, not a plugin behavior.
 
@@ -40,8 +44,8 @@ The environment's workspace sandbox could not apply its Windows ACL grant on the
 | 4. LM summary is really generated | Pass | Real model output persisted in `.dsh-test/task-board/summaries.json`; summaries visible in every card |
 | 5. Summary describes action, progress, risk, next step | Pass | `docs/screenshots/board-zh-expanded.png` and `board-en-expanded.png` |
 | 6. Normal events do not cause a request storm | Pass | Scheduler batching, 25 s debounce, 6-event threshold, global cap of 2; covered by scheduler tests |
-| 7. Old summary stays visible during a new request | Pass | Client and scheduler tests; the card keeps `semanticSummary` while `summaryStatus` is `generating` |
-| 8. Failure has an explicit state and retry | Pass | A failed summary showed `生成失败` with the previous summary retained; the next important event produced a successful summary. Manual retry is covered by the client tests and the visible retry button. |
+| 7. Old summary stays visible during a new request | Pass | Observed during a manual retry on the background card; the old summary stayed visible while the new one was generated. Client and scheduler tests also cover it. |
+| 8. Failure has an explicit state and retry | Pass | The background card showed `生成失败` with the previous summary retained. The visible retry button produced a successful summary, shown in the final screenshots. |
 | 9. Turn ended with a running job is not called complete | Pass | `后台执行` card in `docs/screenshots/board-zh.png`; job had `settled: false` |
 | 10. Clicking a card opens the session | Pass | `打开会话` navigated to the matching chat |
 | 11. Search matches summary content | Pass | Search `sandbox ACL` showed 1 of 5 tasks, `docs/screenshots/board-zh-search.png` |
