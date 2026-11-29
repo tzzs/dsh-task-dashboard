@@ -30,7 +30,8 @@ v0.1 的核心是 LM 语义摘要。确定性动作行说明刚刚发生了什�
 - 同一行同时显示 Issue 状态、PR 状态（含检查结果）和对应 DSH 会话的任务状态。
 - 类 GitHub 查询语法：`is:issue`、`is:pr`、`is:open`、`is:closed`、`is:merged`、`is:draft`、`author:`、`label:`、`assignee:`、`review:` 以及自由文本。
 - 按仓库开启的自动认领，默认关闭，每次认领都有审计记录。
-- 失败横幅写清具体项目与分类原因（host、GitHub remote、gh 权限、超时、限流、未知），给出可执行下一步，并按项目单独重试。
+- 失败横幅写清具体项目与分类原因（host、GitHub remote、仓库不存在、权限、gh 登录、gh 未安装、超时、限流、未知），给出可执行下一步，并按项目单独重试。
+- 「检查无效项」可识别已不存在 / 没有 GitHub remote / host 不可达的监听项，并逐项移除。
 - 中文和英文界面。
 - 不修改 DSH 核心。插件只读会话事件，不写会话日志。
 
@@ -164,6 +165,10 @@ Host 把每个会话归约成有界事实，然后调用 `ctx.llm.prepareCall`�
 ![任务监听筛选弹层](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-filters.png)
 
 ![任务监听：只选中失败仓库时的未连接态](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-disconnected.png)
+
+![检查无效监听项：清理前](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-invalid-before.png)
+
+![检查无效监听项：清理后](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-invalid-after.png)
 
 ## 开发
 

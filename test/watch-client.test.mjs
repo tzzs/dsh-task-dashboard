@@ -10,7 +10,8 @@ const {
   taskStateValue, projectRunningCount, projectRows, visibleBoardTasks, boardSource,
   boardRows, visibleRepos, repoMatchesSearch, selectionLabel, toggleRepoSelection,
   createClientApi, IssueRow, PrRow, ProjectRow, BoardList, Reviewers, ChecksChip,
-  MergeChip, TaskStateChip, failureCategory, failureDetail, FailureBanner, WATCH_ROUTE, WATCH_REFRESH_ROUTE, WATCH_REPOS_ROUTE, WATCH_START_ROUTE,
+  MergeChip, TaskStateChip, failureCategory, failureDetail, FailureBanner, InvalidReposPanel,
+  WATCH_ROUTE, WATCH_REFRESH_ROUTE, WATCH_REPOS_ROUTE, WATCH_START_ROUTE, WATCH_VERIFY_ROUTE,
 } = api
 
 const t = (key, params) => translate(zh, key, params)
@@ -344,7 +345,7 @@ test('task, checks, merge, and reviewer chips degrade without data', () => {
   assert.match(reviewers, /BO/)
 })
 
-test('the watch API hits the four exact routes with JSON bodies', async () => {
+test('the watch API hits the five exact routes with JSON bodies', async () => {
   const calls = []
   const client = createClientApi(async (url, options) => {
     calls.push({ url, options })
@@ -357,8 +358,9 @@ test('the watch API hits the four exact routes with JSON bodies', async () => {
   await client.requestWatchRefresh('tzzs/demo')
   await client.updateWatchRepo({ action: 'remove', repoId: 'tzzs/demo' })
   await client.startWatchTask({ repoId: 'tzzs/demo', kind: 'issue', number: 2, mode: 'work' })
+  await client.verifyWatch()
   assert.deepEqual(calls.map((call) => call.url), [
-    WATCH_ROUTE, WATCH_REFRESH_ROUTE, WATCH_REPOS_ROUTE, WATCH_START_ROUTE,
+    WATCH_ROUTE, WATCH_REFRESH_ROUTE, WATCH_REPOS_ROUTE, WATCH_START_ROUTE, WATCH_VERIFY_ROUTE,
   ])
   assert.deepEqual(JSON.parse(calls[1].options.body), { repoId: 'tzzs/demo' })
   assert.deepEqual(JSON.parse(calls[2].options.body), { action: 'remove', repoId: 'tzzs/demo' })
@@ -366,6 +368,7 @@ test('the watch API hits the four exact routes with JSON bodies', async () => {
     repoId: 'tzzs/demo', kind: 'issue', number: 2, mode: 'work',
   })
   assert.equal(calls[3].options.credentials, 'same-origin')
+  assert.equal(calls[4].options.method, 'POST')
 })
 
 test('the page shell renders the module switch, project picker, and board tools', () => {
@@ -436,14 +439,19 @@ test('the watch API keeps the Host error code on a rejected action', async () =>
   )
 })
 
-test('failure codes map to the six UI reasons in both languages', () => {
+test('failure codes map to the nine UI reasons in both languages', () => {
   const mapping = {
     'host-disconnected': 'host-disconnected',
-    'gh-not-found': 'host-disconnected',
+    'path-missing': 'host-disconnected',
+    'gh-not-found': 'gh-missing',
+    'gh-missing': 'gh-missing',
     'no-remote': 'no-remote',
     'remote-mismatch': 'no-remote',
     'gh-auth': 'gh-auth',
-    'repo-not-found': 'gh-auth',
+    'repo-not-found': 'repo-not-found',
+    'not-found': 'repo-not-found',
+    'gh-permission': 'gh-permission',
+    forbidden: 'gh-permission',
     timeout: 'timeout',
     'rate-limited': 'rate-limited',
     'gh-failed': 'unknown',
@@ -453,7 +461,7 @@ test('failure codes map to the six UI reasons in both languages', () => {
     assert.equal(failureCategory(code), category, code)
   }
   for (const dictionary of [zh, en]) {
-    for (const category of ['host-disconnected', 'no-remote', 'gh-auth', 'timeout', 'rate-limited', 'unknown']) {
+    for (const category of ['host-disconnected', 'no-remote', 'repo-not-found', 'gh-permission', 'gh-auth', 'gh-missing', 'timeout', 'rate-limited', 'unknown']) {
       assert.equal(typeof dictionary['watch.failure.category.' + category], 'string')
       assert.equal(typeof dictionary['watch.failure.next.' + category], 'string')
     }
@@ -463,7 +471,7 @@ test('failure codes map to the six UI reasons in both languages', () => {
   const detail = failureDetail({ repoId: 'tzzs/demo', repoName: 'demo', error: 'gh-auth' }, t)
   assert.equal(detail.category, 'gh-auth')
   assert.equal(detail.name, 'demo')
-  assert.equal(detail.reason, 'gh 未登录或无权限')
+  assert.equal(detail.reason, 'gh 未登录或凭据失效')
   assert.equal(detail.next, '重新登录 gh')
 })
 
@@ -485,7 +493,7 @@ test('the banner names each failed project, reason, next step, and retry target'
   const text = strings(tree).join(' | ')
   assert.match(text, /2 \/ 4 个项目加载失败/)
   assert.match(text, /ModUI/)
-  assert.match(text, /加载失败 · gh 未登录或无权限/)
+  assert.match(text, /加载失败 · gh 未登录或凭据失效/)
   assert.match(text, /重新登录 gh/)
   assert.match(text, /tzzs\.github\.io/)
   assert.match(text, /加载失败 · 未找到 GitHub remote/)
@@ -526,4 +534,57 @@ test('more than three failures fold and expand', () => {
 
 test('an empty failure list renders no banner', () => {
   assert.equal(FailureBanner({ failures: [], total: 4, expanded: false, onToggleExpand: () => {}, onRetry: () => {}, onFocus: () => {}, t }), null)
+})
+
+test('repo-not-found is not auth, and the raw reason is expandable only for unknown', () => {
+  assert.equal(failureCategory('repo-not-found'), 'repo-not-found')
+  assert.equal(failureCategory('gh-permission'), 'gh-permission')
+  const notFound = failureDetail({ repoId: 'tzzs/gone', repoName: 'gone', error: 'repo-not-found' }, t)
+  assert.equal(notFound.reason, '仓库不存在')
+  assert.equal(notFound.next, '检查仓库名，或移除该监听项')
+
+  const known = FailureBanner({
+    failures: [{ repoId: 'tzzs/gone', repoName: 'gone', error: 'repo-not-found', category: 'repo-not-found', retryable: true }],
+    total: 1, expanded: false, onToggleExpand: () => {}, onRetry: () => {}, onFocus: () => {}, t,
+  })
+  assert.equal(walk(known).some((node) => node.type === 'details'), false)
+
+  const unknown = FailureBanner({
+    failures: [{ repoId: 'tzzs/odd', repoName: 'odd', error: 'gh-failed', category: 'unknown', retryable: true, detail: 'weird stderr' }],
+    total: 1, expanded: false, onToggleExpand: () => {}, onRetry: () => {}, onFocus: () => {}, t,
+  })
+  const details = walk(unknown).find((node) => node.type === 'details')
+  assert.ok(details)
+  assert.match(strings(details).join(' '), /展开原始原因/)
+  assert.match(strings(details).join(' '), /weird stderr/)
+})
+
+test('the invalid-items panel lists the reason and removes one item', () => {
+  let removed = null
+  let closed = 0
+  const tree = InvalidReposPanel({
+    invalid: [
+      { repoId: 'tzzs/gone', repoName: 'gone', error: 'repo-not-found', category: 'repo-not-found' },
+      { repoId: 'tzzs/demo', repoName: 'demo', error: 'no-remote', category: 'no-remote' },
+    ],
+    onRemove: (repoId) => { removed = repoId; },
+    onClose: () => { closed += 1; },
+    t,
+  })
+  const text = strings(tree).join(' | ')
+  assert.match(text, /无效监听项/)
+  assert.match(text, /gone/)
+  assert.match(text, /仓库不存在/)
+  assert.match(text, /检查仓库名，或移除该监听项/)
+  assert.match(text, /demo/)
+  assert.match(text, /未找到 GitHub remote/)
+  const remove = walk(tree).find((node) => node.type === 'button' && String(node.props['aria-label']).includes('移除 gone'))
+  remove.props.onClick()
+  assert.equal(removed, 'tzzs/gone')
+  const close = walk(tree).find((node) => node.type === 'button' && node.props['aria-label'] === '关闭')
+  close.props.onClick()
+  assert.equal(closed, 1)
+
+  const empty = InvalidReposPanel({ invalid: [], onRemove: () => {}, onClose: () => {}, t })
+  assert.match(strings(empty).join(' '), /没有发现无效的监听项/)
 })

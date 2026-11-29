@@ -27,6 +27,10 @@ function setup(overrides = {}) {
       calls.push({ kind: 'update', repoId, patch })
       return { ok: true, repo: { id: repoId, ...patch } }
     },
+    verifyRepos: async () => {
+      calls.push({ kind: 'verify' })
+      return { ok: true, invalid: [{ repoId: 'tzzs/gone', category: 'repo-not-found' }] }
+    },
     startTask: async (input) => {
       calls.push({ kind: 'start', input })
       if (input.number === 404) return { ok: false, error: 'not-found' }
@@ -70,6 +74,7 @@ test('watch routes run the connection fence and refuse wrong methods', async () 
   for (const [handler, method] of [
     [fenced.routes.watch, 'GET'], [fenced.routes.watchRefresh, 'POST'],
     [fenced.routes.watchRepos, 'POST'], [fenced.routes.watchStart, 'POST'],
+    [fenced.routes.watchVerify, 'POST'],
   ]) {
     const res = new FakeResponse()
     handler(fakeRequest({ method }), res)
@@ -77,7 +82,7 @@ test('watch routes run the connection fence and refuse wrong methods', async () 
     assert.equal(res.statusCode, 403)
   }
   const { routes } = setup()
-  for (const handler of [routes.watchRefresh, routes.watchRepos, routes.watchStart]) {
+  for (const handler of [routes.watchRefresh, routes.watchRepos, routes.watchStart, routes.watchVerify]) {
     const res = new FakeResponse()
     handler(fakeRequest({ method: 'GET' }), res)
     await flush()
@@ -194,6 +199,7 @@ test('routes without a watch service stay explicit instead of throwing', async (
   for (const [handler, method] of [
     [routes.watch, 'GET'], [routes.watchRefresh, 'POST'],
     [routes.watchRepos, 'POST'], [routes.watchStart, 'POST'],
+    [routes.watchVerify, 'POST'],
   ]) {
     const res = new FakeResponse()
     handler(fakeRequest({ method }), res)
@@ -201,4 +207,17 @@ test('routes without a watch service stay explicit instead of throwing', async (
     assert.equal(res.statusCode, 404)
     assert.equal(res.json().error.code, 'not-enabled')
   }
+})
+
+test('the verify route lists invalid watched items without removing them', async () => {
+  const { routes, calls } = setup()
+  const res = new FakeResponse()
+  routes.watchVerify(post('/task-board/watch/verify', {}), res)
+  await flush()
+  assert.equal(res.statusCode, 200)
+  assert.deepEqual(res.json(), {
+    ok: true,
+    invalid: [{ repoId: 'tzzs/gone', category: 'repo-not-found' }],
+  })
+  assert.deepEqual(calls, [{ kind: 'verify' }])
 })

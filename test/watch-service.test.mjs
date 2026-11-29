@@ -147,7 +147,7 @@ test('one failed repo does not hide another, and retry fetches only the failed r
     assert.equal(other.error, 'rate-limited')
     assert.deepEqual(snapshot.failures, [{
       repoId: 'tzzs/other', repoName: 'other', error: 'rate-limited',
-      category: 'rate-limited', retryable: true,
+      category: 'rate-limited', retryable: true, detail: 'rate-limited',
     }])
     const before = h.calls.filter((id) => id === 'tzzs/demo').length
     h.errors.delete('tzzs/other')
@@ -526,6 +526,47 @@ test('a local checkout failure names the reason without calling gh for that repo
     assert.equal(snapshot.failures[0].category, 'no-remote')
     assert.equal(h.calls.includes('tzzs/demo'), false, 'gh is not called for a broken checkout')
     assert.equal(snapshot.repos.find((repo) => repo.id === 'tzzs/healthy').issues.length, 1)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('the self-check lists only repositories that are actually invalid', async () => {
+  const h = harness()
+  const checked = []
+  h.gh.checkRepo = async (repo) => {
+    checked.push(repo.id)
+    if (repo.id === 'tzzs/missing') {
+      throw Object.assign(new Error('not found'), { code: 'repo-not-found', detail: 'HTTP 404: Not Found' })
+    }
+    if (repo.id === 'tzzs/limited') {
+      throw Object.assign(new Error('rate limited'), { code: 'rate-limited' })
+    }
+    return { ok: true }
+  }
+  const { service, cleanup } = await h.make({
+    probeLocal: async (repo) => {
+      if (repo.id === 'tzzs/demo') return { ok: false, error: 'no-remote', detail: 'origin is not a GitHub remote' }
+      if (repo.id === 'tzzs/hostless') return { ok: false, error: 'host-disconnected', detail: 'path missing' }
+      return { ok: true }
+    },
+  })
+  try {
+    for (const name of ['healthy', 'missing', 'limited', 'demo', 'hostless']) {
+      const added = await service.addRepo({ repo: `tzzs/${name}`, path: `E:\workspaces\${name}` })
+      assert.equal(added.ok, true)
+    }
+    const result = await service.verifyRepos()
+    assert.equal(result.ok, true)
+    assert.deepEqual(result.invalid.map((item) => item.repoId).sort(), [
+      'tzzs/demo', 'tzzs/hostless', 'tzzs/missing',
+    ])
+    assert.equal(result.invalid.find((item) => item.repoId === 'tzzs/missing').category, 'repo-not-found')
+    assert.equal(result.invalid.find((item) => item.repoId === 'tzzs/demo').category, 'no-remote')
+    assert.equal(result.invalid.some((item) => item.repoId === 'tzzs/limited'), false)
+    assert.equal(checked.includes('tzzs/demo'), false)
+    assert.equal(checked.includes('tzzs/hostless'), false)
+    assert.equal(checked.includes('tzzs/healthy'), true)
   } finally {
     await cleanup()
   }

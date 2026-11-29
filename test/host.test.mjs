@@ -73,6 +73,7 @@ test('the host plugin registers three routes, ingests live sessions, and forward
     assert.deepEqual([...routes.keys()].sort(), [
       '/task-board/events', '/task-board/state', '/task-board/summary',
       '/task-board/watch', '/task-board/watch/refresh', '/task-board/watch/repos', '/task-board/watch/start',
+      '/task-board/watch/verify',
     ])
     assert.deepEqual([...listeners.keys()].sort(), ['session/created', 'session/disposed', 'session/event', 'workspace/session-archived', 'workspace/session-unarchiving'])
 
