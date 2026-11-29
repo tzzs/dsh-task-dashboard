@@ -2,7 +2,7 @@
 
 ## Windows 11 native
 
-Node `v24.19.0`, npm `11.17.0`.
+Node `v24.22.3`, npm `11.17.0`.
 
 ```powershell
 cd E:\workspaces\dsh-task-board
@@ -17,27 +17,24 @@ npm run package:check
 
 Results:
 
-- `npm run typecheck`: 31 files, no syntax errors.
-- `npm test`: `127` tests, `127` passed, `0` failed.
+- `npm run typecheck`: 32 files, no syntax errors.
+- `npm test`: `131` tests, `131` passed, `0` failed.
 - `npm run test:client`: `18` tests, `18` passed, `0` failed. The client tests load the shipped `client.js` in a Node VM with a fake module loader, React, fetch, and EventSource.
-- `npm run check`: typecheck plus `127` tests, all passed.
+- `npm run check`: typecheck plus `131` tests, all passed.
 - `npm run release:check`: release manifest, lockfile, package metadata, and packed file whitelist are consistent.
 - `npm run package:check`: npm pack contents are clean.
 
 ## WSL Ubuntu 24.04.4 LTS
 
-Kernel `6.18.33.2-microsoft-standard-WSL2`, Node `v24.19.0`, npm `11.17.0`.
+Kernel `6.18.33.2-microsoft-standard-WSL2`, Node `v24.22.3`, npm `11.17.0`.
 
 ```bash
-export PATH="$HOME/node-v24.19.0-linux-x64/bin:$PATH"
+export PATH="$HOME/.local/node-v24.22.3-linux-x64/bin:$HOME/.local/bin:$PATH"
 cd /mnt/e/workspaces/dsh-task-board
-npm ci
-npm run check
-npm run release:check
-npm run package:check
+npm test
 ```
 
-Result: `127` tests, `127` passed, `0` failed. The release and package checks also passed.
+Result: `131` tests, `131` passed, `0` failed.
 
 The first WSL run exposed one test that assumed Windows path semantics for `DSH_HOME`. The product code was correct; the assertion was not portable. The test now resolves the configured path with `node:path` on the host platform. The rerun above is the fixed result.
 
@@ -48,8 +45,8 @@ The first WSL run exposed one test that assumed Windows path semantics for `DSH_
 ## What the suite covers
 
 - Reducer: turn start and end, current tool, todo counts, job registration and settlement in both orders, missing settlement, duplicates, sequence gaps, failures and blocks, cancellation, empty sessions, title fallback, freshness.
-- Summary service: prompt inputs, route fallback, strict JSON, missing fields, invalid JSON, timeout, cancellation, provider errors, incomplete streams, secrets, truncation, confidence.
-- Scheduler: immediate and debounced triggers, one in-flight request per session, dirty re-runs, global concurrency, disposal, cancellation, timeout, status transitions.
+- Summary service: prompt inputs, route fallback, strict JSON, missing fields, invalid JSON, timeout, cancellation, provider errors, incomplete streams, secrets, truncation, confidence, 2000-token output budget, and least-effort reasoning selection.
+- Scheduler: immediate and debounced triggers, active-session refresh, one in-flight request per session, dirty re-runs, minimum interval, failure backoff, manual retry bypass, global concurrency, disposal, cancellation, timeout, status transitions.
 - Store: upsert and patch deltas, separate summary deltas, persisted summary seeding, plugin-record fold, disposal, restore truncation, subagent exclusion, ordering.
 - Persistence: atomic writes, corrupt files, record cap, removal, redaction, environment paths.
 - HTTP and SSE: state, request fence, method checks, body limits, summary validation, snapshot and delta frames, reconnect, client cap, heartbeat, broken-client isolation.
@@ -57,6 +54,7 @@ The first WSL run exposed one test that assumed Windows path semantics for `DSH_
 - Host: route registration, live session ingest, event forwarding, archive events, cleanup.
 - Release metadata: package scope, lockfile, bundle patch, and client id stay on `@tanzz`.
 - Regression coverage for the pre-merge review: JSON-quoted, Basic, CLI, and AWS-style secrets; cancelled summary terminal status; disposed mid-turn; archive state; summary record sequence guard; resolved last-error clearing; manual regeneration; stale-summary hint; refresh-vs-SSE merge; SSE buffer cap; truncated-prefix title and goal.
+- Regression coverage for the summary failure fix: 14 real failures all ended in `parse` with `finishKind: max-tokens`; the suite now pins the 2000-token budget, least-effort selection, 20 second active refresh interval, 60 second failure backoff, and manual retry bypass.
 
 ## Not automated
 

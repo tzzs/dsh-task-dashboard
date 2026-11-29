@@ -81,19 +81,21 @@ Route selection is dynamic:
 2. `ctx.agentDefaultModel.currentSelection()`.
 3. Any live session's latest request route.
 
-No vendor, model name, or API key is hardcoded. The service uses `ctx.llm.prepareCall` and the prepared stream. It does not invoke tools or mutate a session.
+No vendor, model name, or API key is hardcoded. The service uses `ctx.llm.prepareCall` and the prepared stream. The call has a 2000 token output cap, and its configure callback selects the least advertised reasoning effort so reasoning tokens cannot consume the whole budget before JSON begins. It does not invoke tools or mutate a session.
 
 Triggering:
 
 - Immediate: turn start, turn end, todo changes that alter completed or in-progress counts, job registration, job settlement, tool error.
 - Batched: 6 ordinary key events or 25 seconds without an update.
+- Active sessions refresh through the same path, so a running turn is never waiting for a turn end to update.
 - Session end: turn end is the final summary trigger for a completed turn. Session disposal also requests a final summary when the last summary is behind the session facts.
 
 Concurrency:
 
 - One request per session.
 - New events set a dirty flag while a request is running.
-- A dirty session starts a second pass when the first settles.
+- A dirty session starts a second pass when the first settles, subject to a 20 second success interval.
+- A failed pass waits 60 seconds before another automatic attempt. Manual retry bypasses the interval.
 - The old summary stays visible while `summaryStatus` is `generating`.
 - At most two summaries run globally.
 - Plugin unload aborts in-flight requests and clears timers.

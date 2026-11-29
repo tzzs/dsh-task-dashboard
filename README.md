@@ -89,10 +89,12 @@ Triggers are deliberately sparse:
 
 - Immediate: turn start, turn end, a todo change that alters completed or in-progress counts, job registration, job settlement, tool error.
 - Batched: 6 ordinary events or 25 seconds without an update.
+- Active sessions keep refreshing through the same path, so a running turn's card stays current.
 - One request per session. New events mark the session dirty. The old summary stays visible while the new one is generated.
 - At most two summaries run at once. Plugin unload aborts work and clears timers.
+- A successful automatic pass waits 20 seconds before the next one. A failed pass waits 60 seconds. A manual retry bypasses both delays.
 
-If the model fails, the previous summary stays and the card shows a retry. The model's internal error text never reaches the UI.
+The summary call has a 2000 token output cap. When the route advertises reasoning efforts, it uses the least effort so the JSON response has room to finish. If the model fails, the previous summary stays and the card shows a retry. The model's internal error text never reaches the UI.
 
 ## Data and security
 

@@ -71,7 +71,7 @@ Windows native:
 npm test
 ```
 
-Result: 105 tests, 105 passed, 0 failed. Client tests ran in this run.
+Result: 131 tests, 131 passed, 0 failed. Client tests ran in this run.
 
 WSL Ubuntu 24.04:
 
@@ -80,6 +80,14 @@ npm test
 ```
 
 Result: see `docs/TEST-RESULTS.md` for the final command output summary.
+
+## Post-fix verification
+
+On 2026-11-29 the local desktop profile showed repeated summary failures. A temporary, redacted diagnostic sink recorded 14 failures. Every one stopped in the `parse` phase with `finishKind: max-tokens`; visible output ranged from 0 to 437 characters. The summary request had only 600 output tokens, so reasoning consumed the budget before a complete JSON object arrived. The scheduler also retried a failed active session every few seconds.
+
+The fix raises the output budget to 2000 tokens, selects the least advertised reasoning effort, adds a 20 second minimum interval between automatic refreshes, and adds a 60 second failure backoff. Manual retry bypasses both delays. The temporary sink was removed after diagnosis.
+
+Live verification in the same desktop profile produced two consecutive automatic summaries during one active turn, at about 19:03:58 and 19:04:24. After the fix, the diagnostic run recorded no `parse` or `max-tokens` failures. The only recorded abort was the expected cancellation from reloading the plugin while a request was in flight.
 
 ## Notes and known limits
 
