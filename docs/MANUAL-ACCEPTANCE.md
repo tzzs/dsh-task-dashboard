@@ -165,3 +165,26 @@ The acceptance run created two DSH sessions through the watch actions:
   with host paths and a red disconnected source.
 - `docs/screenshots/watch-disconnected.png`: the failed-source banner and
   per-project error state.
+
+### Desktop profile install (final step)
+
+The local desktop profile at `~/.dsh/profiles/desktop/package.json` already
+carried the link and the bundle entry:
+
+```json
+"dependencies": { "@tanzz/dsh-task-board": "link:E:/workspaces/dsh-task-board" }
+"dsh": { "profile": { "bundles": [ ..., "@tanzz/dsh-task-board" ] } }
+```
+
+The link resolves through the DSH-managed pnpm 11 install, and the desktop app
+was restarted. The sidebar shows the `任务` entry, and the panel renders the
+board with 50 real sessions, the `任务看板 / 任务监听` switch, the project
+picker, and the connection summary.
+
+The local `pnpm` on PATH is 10.25.0 while the profile was installed by
+`pnpm@11.28.5`; running `pnpm install` with 10.25 tries to remove and rebuild
+`node_modules` and aborts without a TTY. The existing installation is valid and
+the plugin loads, so the app was restarted against it instead of rebuilding the
+profile with a mismatched pnpm.
+
+![Desktop sidebar and Task Board](screenshots/desktop-sidebar.png)
