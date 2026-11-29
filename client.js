@@ -15,7 +15,6 @@ window.__ModuleLoader__.load({
     const SUMMARY_ROUTE = '/task-board/summary';
     const REQUEST_TIMEOUT_MS = 10000;
     const STATE_ORDER = ['running', 'attention', 'background', 'continuable', 'ended'];
-    const STATE_GLYPH = { running: '▷', attention: '!', background: '◐', continuable: '✓', ended: '■' };
     const STATE_TONE = {
       running: 'business',
       attention: 'error',
@@ -626,6 +625,7 @@ window.__ModuleLoader__.load({
       switch (name) {
         case 'refresh': return el('svg', common, el('path', { d: 'M20 11a8 8 0 1 0-2.3 6.7' }), el('path', { d: 'M20 4v7h-7' }));
         case 'search': return el('svg', common, el('circle', { cx: 11, cy: 11, r: 7 }), el('path', { d: 'm20 20-3.5-3.5' }));
+        case 'close': return el('svg', common, el('path', { d: 'M6 6l12 12M18 6 6 18' }));
         case 'open': return el('svg', common, el('path', { d: 'M14 4h6v6' }), el('path', { d: 'M20 4 11 13' }), el('path', { d: 'M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4' }));
         case 'copy': return el('svg', common, el('rect', { x: 8, y: 8, width: 11, height: 12, rx: 2 }), el('path', { d: 'M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2' }));
         case 'chevron': return el('svg', common, el('path', { d: 'm9 6 6 6-6 6' }));
@@ -636,6 +636,58 @@ window.__ModuleLoader__.load({
         case 'columns': return el('svg', common, el('rect', { x: 3, y: 4, width: 18, height: 16, rx: 2 }), el('path', { d: 'M9 4v16M15 4v16' }));
         default: return el('svg', common);
       }
+    }
+
+    function StateIcon({ state, size = 14, className }) {
+      const common = {
+        width: size, height: size, viewBox: '0 0 20 20', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true, focusable: false, className, 'data-state-icon': state,
+      };
+      const ring = el('circle', { cx: 10, cy: 10, r: 7.1, opacity: 0.3 });
+      switch (state) {
+        case 'running':
+          return el('svg', common, ring, el('path', {
+            d: 'M8.2 7.05 13.25 10 8.2 12.95Z',
+            fill: 'currentColor', stroke: 'currentColor', strokeWidth: 1.05,
+          }));
+        case 'attention':
+          return el('svg', common, ring,
+            el('path', { d: 'M10 5.9v4.65', strokeWidth: 1.9, opacity: 0.9 }),
+            el('circle', { cx: 10, cy: 13.7, r: 0.95, fill: 'currentColor', stroke: 'none' }));
+        case 'background':
+          return el('svg', common, ring,
+            el('path', { d: 'M10 5.25v4.95l3.1 1.9', strokeWidth: 1.7 }),
+            el('circle', { cx: 10, cy: 10, r: 1.05, fill: 'currentColor', stroke: 'none' }));
+        case 'continuable':
+          return el('svg', common, ring, el('path', { d: 'm6.1 10.2 2.65 2.65 5.2-5.55', strokeWidth: 1.8 }));
+        case 'ended':
+          return el('svg', common, ring, el('rect', {
+            x: 6.45, y: 6.45, width: 7.1, height: 7.1, rx: 1.7,
+            fill: 'currentColor', stroke: 'none',
+          }));
+        default:
+          return el('svg', common, ring);
+      }
+    }
+
+    function TodoStatusIcon({ status, size = 12, className }) {
+      const common = {
+        width: size, height: size, viewBox: '0 0 20 20', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true, focusable: false, className, 'data-todo-icon': status,
+      };
+      const ring = el('circle', { cx: 10, cy: 10, r: 7.1, opacity: 0.4 });
+      if (status === 'completed') {
+        return el('svg', common, ring, el('path', { d: 'm6.2 10.1 2.55 2.55 5.1-5.4', strokeWidth: 1.8 }));
+      }
+      if (status === 'in_progress') {
+        return el('svg', common, ring, el('path', {
+          d: 'M10 3.2a6.8 6.8 0 0 1 0 13.6V3.2Z',
+          fill: 'currentColor', stroke: 'none', opacity: 0.9,
+        }));
+      }
+      return el('svg', common, ring);
     }
 
     function TaskBoardIcon({ size = 18, active }) {
@@ -657,7 +709,7 @@ window.__ModuleLoader__.load({
         'aria-label': t('card.stateAria', { state: stateLabel(state, t) }),
         title: stateLabel(state, t),
       },
-        el('span', { className: 'tb-stateGlyph', 'aria-hidden': true }, STATE_GLYPH[state]),
+        el(StateIcon, { state, size: 12, className: 'tb-stateGlyph' }),
         el('span', null, stateLabel(state, t)),
       );
     }
@@ -720,7 +772,7 @@ window.__ModuleLoader__.load({
           'data-status': todo.status,
         },
           el('span', { className: 'tb-todoGlyph', 'aria-hidden': true },
-            todo.status === 'completed' ? '✓' : todo.status === 'in_progress' ? '◐' : '·'),
+            el(TodoStatusIcon, { status: todo.status, size: 12 })),
           el('span', { title: todo.content }, todo.content),
         )),
       );
@@ -981,7 +1033,7 @@ window.__ModuleLoader__.load({
               STATE_ORDER.map((state) => el('span', {
                 key: state, className: 'tb-count', 'data-state': state,
               },
-                el('span', { className: 'tb-countGlyph', 'aria-hidden': true }, STATE_GLYPH[state]),
+                el(StateIcon, { state, size: 13, className: 'tb-countGlyph' }),
                 el('span', null, t('column.' + state)),
                 el('strong', null, view.counts[state]),
               )),
@@ -999,7 +1051,7 @@ window.__ModuleLoader__.load({
                 type: 'button', className: 'tb-searchClear',
                 onClick: () => setQuery(''),
                 'aria-label': t('action.clearSearch'),
-              }, '×') : null,
+              }, el(Glyph, { name: 'close', size: 12 })) : null,
             ),
             el('button', {
               type: 'button', className: 'tb-iconButton tb-refresh',
@@ -1032,7 +1084,8 @@ window.__ModuleLoader__.load({
             'aria-label': `${t('column.' + column.state)} (${column.count})`,
           },
             el('header', { className: 'tb-columnHead' },
-              el('span', { className: 'tb-columnGlyph', 'aria-hidden': true }, STATE_GLYPH[column.state]),
+              el('span', { className: 'tb-columnGlyph', 'aria-hidden': true },
+                el(StateIcon, { state: column.state, size: 13 })),
               el('h2', null, t('column.' + column.state)),
               el('span', { className: 'tb-columnCount' }, column.count),
             ),
@@ -1079,7 +1132,7 @@ window.__ModuleLoader__.load({
 .tb-counts{display:flex;align-items:center;gap:var(--tb-space-1);flex-wrap:wrap;padding:var(--tb-space-1);border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1)}
 .tb-count{display:inline-flex;align-items:center;gap:var(--tb-space-1);padding:var(--tb-space-1) var(--tb-space-2);border-radius:var(--dsw-radius-sm);color:var(--dsw-alias-label-secondary);white-space:nowrap;font-size:12px}
 .tb-count strong{font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-primary);font-weight:650}
-.tb-countGlyph{font-size:11px;color:var(--dsw-alias-label-tertiary)}
+.tb-countGlyph{display:inline-block;flex:0 0 auto;color:var(--dsw-alias-label-tertiary);vertical-align:middle}
 .tb-count[data-state=running] .tb-countGlyph{color:var(--dsw-alias-state-business-primary)}
 .tb-count[data-state=attention] .tb-countGlyph{color:var(--dsw-alias-state-error-primary)}
 .tb-count[data-state=background] .tb-countGlyph{color:var(--dsw-alias-state-warn-primary)}
@@ -1089,7 +1142,8 @@ window.__ModuleLoader__.load({
 .tb-search:focus-within{border-color:var(--dsw-alias-state-business-primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-state-business-primary) 16%,transparent)}
 .tb-search input{flex:1;min-width:0;height:32px;border:0;outline:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit}
 .tb-search input::placeholder{color:var(--dsw-alias-label-tertiary)}
-.tb-searchClear{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:0;border-radius:50%;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;font-size:15px;line-height:1}
+.tb-searchClear{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:0;border-radius:50%;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;line-height:0}
+.tb-searchClear svg{display:block}
 .tb-searchClear:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .tb-srOnly{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .tb-iconButton{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);cursor:pointer}
@@ -1113,7 +1167,7 @@ window.__ModuleLoader__.load({
 .tb-column{min-width:0;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);overflow:hidden}
 .tb-columnHead{display:flex;align-items:center;gap:var(--tb-space-2);padding:var(--tb-space-2) var(--tb-space-3);border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2)}
 .tb-columnHead h2{margin:0;font-size:12px;font-weight:650;letter-spacing:.01em;color:var(--dsw-alias-label-secondary);text-transform:none}
-.tb-columnGlyph{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;font-size:11px;font-weight:700;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-interactive-bg-hover)}
+.tb-columnGlyph{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;color:var(--dsw-alias-label-secondary);background:color-mix(in srgb,currentColor 10%,transparent)}
 .tb-column[data-state=running] .tb-columnGlyph{color:var(--dsw-alias-state-business-primary)}
 .tb-column[data-state=attention] .tb-columnGlyph{color:var(--dsw-alias-state-error-primary)}
 .tb-column[data-state=background] .tb-columnGlyph{color:var(--dsw-alias-state-warn-primary)}
@@ -1131,7 +1185,7 @@ window.__ModuleLoader__.load({
 .tb-title{padding:0;border:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;font-weight:650;text-align:left;cursor:pointer;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;line-height:1.35}
 .tb-title:hover{text-decoration:underline;text-underline-offset:2px}
 .tb-stateBadge{display:inline-flex;align-items:center;gap:var(--tb-space-1);flex:0 0 auto;padding:2px var(--tb-space-2);border-radius:999px;font-size:11px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-interactive-bg-hover);white-space:nowrap}
-.tb-stateGlyph{font-size:10px;font-weight:700}
+.tb-stateGlyph{display:inline-block;flex:0 0 auto;vertical-align:middle}
 .tb-stateBadge[data-state=running] .tb-stateGlyph{color:var(--dsw-alias-state-business-primary)}
 .tb-stateBadge[data-state=attention] .tb-stateGlyph{color:var(--dsw-alias-state-error-primary)}
 .tb-stateBadge[data-state=background] .tb-stateGlyph{color:var(--dsw-alias-state-warn-primary)}
@@ -1187,7 +1241,10 @@ window.__ModuleLoader__.load({
 .tb-todoRow span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tb-todoRow[data-status=completed]{color:var(--dsw-alias-label-tertiary);text-decoration:line-through}
 .tb-todoRow[data-status=in_progress]{color:var(--dsw-alias-state-business-primary)}
-.tb-todoGlyph{flex:0 0 auto;width:11px;text-align:center}
+.tb-todoGlyph{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;width:12px;color:var(--dsw-alias-label-tertiary)}
+.tb-todoRow[data-status=completed] .tb-todoGlyph{color:var(--dsw-alias-state-success-primary)}
+.tb-todoRow[data-status=in_progress] .tb-todoGlyph{color:var(--dsw-alias-state-business-primary)}
+.tb-todoRow[data-status=pending] .tb-todoGlyph{color:var(--dsw-alias-label-tertiary)}
 .tb-toast{position:fixed;right:20px;bottom:20px;z-index:20;display:flex;align-items:center;gap:var(--tb-space-3);max-width:min(420px,calc(100vw - 40px));padding:var(--tb-space-2) var(--tb-space-2) var(--tb-space-2) var(--tb-space-3);border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);box-shadow:0 8px 24px color-mix(in srgb,var(--dsw-alias-label-primary) 12%,transparent);font-size:12px}
 .tb-toastClose{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:0;border-radius:50%;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;font-size:15px}
 .tb-toastClose:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
