@@ -146,6 +146,22 @@ Host 把每个会话归约成有界事实，然后调用 `ctx.llm.prepareCall`�
 
 ![重启恢复](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-restart.png)
 
+任务监听，真实仓库数据：
+
+![任务监听看板](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-board.png)
+
+![任务看板列表视图](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-list.png)
+
+![任务监听 Issues](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-issues.png)
+
+![任务监听 PRs](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-prs.png)
+
+![任务监听 Projects 与认领记录](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-projects.png)
+
+![任务监听筛选弹层](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-filters.png)
+
+![任务监听：只选中失败仓库时的未连接态](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-disconnected.png)
+
 ## 开发
 
 Host 和 Client 都是纯 ESM，没有编译步骤，也不在运行时依赖 DSH 包。`prepack` 会在 npm 打包前跑语法检查。
