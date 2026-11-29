@@ -36,8 +36,11 @@ The core of v0.1 is the LM semantic summary. A deterministic action line tells y
   text.
 - Per-repository auto-claim for new issues, off by default, audited per claim.
 - A failure banner that names each failed project, classifies the reason (host,
-  GitHub remote, gh auth, timeout, rate limit, unknown), gives the next step,
-  and retries one repository at a time.
+  GitHub remote, missing repository, permissions, gh auth, gh missing, timeout,
+  rate limit, unknown), gives the next step, and retries one repository at a
+  time.
+- A `Check watched items` action that finds invalid watches (missing repository,
+  no GitHub remote, unreachable checkout) and offers to remove them.
 - Chinese and English UI.
 - No DSH core changes. The plugin reads session events and never writes them.
 
@@ -196,6 +199,10 @@ Task Watch, with real repositories:
 ![Task Watch filters](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-filters.png)
 
 ![Task Watch with the failed source selected alone](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-disconnected.png)
+
+![Check watched items, before cleanup](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-invalid-before.png)
+
+![After removing the invalid watch](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-invalid-after.png)
 
 ## Development
 

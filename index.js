@@ -120,6 +120,7 @@ export function apply(ctx) {
       disposers.push(ctx.webServer.register({ kind: 'exact', path: ROUTES.watchRefresh, handler: routes.watchRefresh }))
       disposers.push(ctx.webServer.register({ kind: 'exact', path: ROUTES.watchRepos, handler: routes.watchRepos }))
       disposers.push(ctx.webServer.register({ kind: 'exact', path: ROUTES.watchStart, handler: routes.watchStart }))
+      disposers.push(ctx.webServer.register({ kind: 'exact', path: ROUTES.watchVerify, handler: routes.watchVerify }))
     } catch (error) {
       for (const dispose of disposers) dispose()
       routes.dispose()

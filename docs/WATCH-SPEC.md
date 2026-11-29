@@ -97,16 +97,25 @@ ANDed.
   `View all N` / `查看全部 N 条`.
 - Reasons are classified, never raw errors: `Host not connected` /
   `未连接 host`, `No GitHub remote` / `未找到 GitHub remote`,
-  `gh not signed in or no permission` / `gh 未登录或无权限`,
+  `Repository not found` / `仓库不存在` (404), `gh has no permission` /
+  `gh 无访问权限` (401/403), `gh not signed in or credentials expired` /
+  `gh 未登录或凭据失效`, `gh CLI not found` / `找不到 gh CLI`,
   `Network timeout` / `网络超时`, `API rate limit` / `API 限流`, and
   `Unknown error` / `未知错误`. Each carries an actionable hint such as
-  `Run gh auth login again` or `Add a GitHub remote to the project`.
+  `Run gh auth login again` or `Check the repository name, or remove this watch`.
+  An unknown failure can expand its raw, redacted reason; the UI never shows a
+  stack.
 - Every failed row has its own Retry. It re-runs only that repository: the local
   checkout probe and its gh read.
 - Clicking a project name in the banner switches to the Projects tab and
   highlights that row.
 - The raw gh stderr or local probe detail stays in the Host log, redacted and
-  bounded; the browser never receives a stack or raw error.
+  bounded; the browser receives only a bounded one-line reason for `unknown`.
+- `Check watched items` / `检查无效项` in the Projects toolbar and the project
+  picker runs a local-checkout and GitHub-existence check. It lists only
+  invalid entries (`repo-not-found`, `no-remote`, `host-disconnected`) and
+  offers a per-row Remove. It never deletes a healthy repository and never
+  changes the watch file until the user removes an item.
 - The Projects tab lists every repository with its own retry and reason.
 
 ## 3. State chain
@@ -138,6 +147,9 @@ session is the claim record.
   instead of burning the account into a secondary limit.
 - The watched repository list, the seen-issue watermark, and the claim audit
   live in `<DSH_HOME>/task-board/watch.json`.
+- Tests use temporary store files. The store refuses the default DSH home when
+  it detects the Node test runner and no isolated `DSH_HOME`, so a test cannot
+  write the real configuration.
 
 ## 5. Auto-claim
 

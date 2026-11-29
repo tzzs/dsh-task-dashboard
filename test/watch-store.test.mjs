@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { createWatchStore, defaultWatchPath } from '../lib/watch/store.js'
 import { tempDir } from './helpers.mjs'
@@ -177,5 +177,41 @@ test('a repository keeps the display casing while its identity stays lowercase',
     assert.equal(added.repo.name, 'ModUI')
   } finally {
     await cleanup()
+  }
+})
+
+test('the store refuses to touch the real DSH home under the test runner', async () => {
+  assert.throws(
+    () => createWatchStore({ env: { NODE_TEST_CONTEXT: 'child-v8' } }),
+    /tests must pass filePath or set an isolated DSH_HOME/,
+  )
+  const { dir, cleanup } = await tempDir()
+  try {
+    const store = createWatchStore({ env: { NODE_TEST_CONTEXT: 'child-v8', DSH_HOME: dir } })
+    assert.equal(store.filePath.includes(dir), true)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a temp store leaves the DSH_HOME watch file byte-identical', async () => {
+  const home = await tempDir()
+  const work = await tempDir()
+  try {
+    const realPath = join(home.dir, 'task-board', 'watch.json')
+    await mkdir(dirname(realPath), { recursive: true })
+    await writeFile(realPath, '{"version":1,"repos":[],"claims":[]}', 'utf8')
+    const before = await readFile(realPath, 'utf8')
+
+    const store = createWatchStore({ filePath: join(work.dir, 'watch.json') })
+    await store.init()
+    await store.addRepo({ repo: 'tzzs/demo' })
+    await store.recordClaim(claim())
+    await store.flush()
+
+    assert.equal(await readFile(realPath, 'utf8'), before)
+  } finally {
+    await home.cleanup()
+    await work.cleanup()
   }
 })

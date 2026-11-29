@@ -17,6 +17,7 @@ window.__ModuleLoader__.load({
     const WATCH_REFRESH_ROUTE = '/task-board/watch/refresh';
     const WATCH_REPOS_ROUTE = '/task-board/watch/repos';
     const WATCH_START_ROUTE = '/task-board/watch/start';
+    const WATCH_VERIFY_ROUTE = '/task-board/watch/verify';
     const REQUEST_TIMEOUT_MS = 10000;
     const WATCH_POLL_MS = 15000;
     const WATCH_REFRESH_POLL_MS = 1200;
@@ -227,16 +228,33 @@ window.__ModuleLoader__.load({
       'watch.failure.failedSuffix': '加载失败',
       'watch.failure.category.host-disconnected': '未连接 host',
       'watch.failure.category.no-remote': '未找到 GitHub remote',
-      'watch.failure.category.gh-auth': 'gh 未登录或无权限',
+      'watch.failure.category.repo-not-found': '仓库不存在',
+      'watch.failure.category.gh-permission': 'gh 无访问权限',
+      'watch.failure.category.gh-auth': 'gh 未登录或凭据失效',
+      'watch.failure.category.gh-missing': '找不到 gh CLI',
       'watch.failure.category.timeout': '网络超时',
       'watch.failure.category.rate-limited': 'API 限流',
       'watch.failure.category.unknown': '未知错误',
       'watch.failure.next.host-disconnected': '去设置里检查仓库连接',
       'watch.failure.next.no-remote': '在项目里添加 GitHub remote',
+      'watch.failure.next.repo-not-found': '检查仓库名，或移除该监听项',
+      'watch.failure.next.gh-permission': '检查 gh 账号与仓库权限',
       'watch.failure.next.gh-auth': '重新登录 gh',
+      'watch.failure.next.gh-missing': '安装 gh 并运行 gh auth login',
       'watch.failure.next.timeout': '检查网络后重试',
       'watch.failure.next.rate-limited': '等待额度重置后重试',
       'watch.failure.next.unknown': '查看日志后重试',
+      'watch.failure.raw': '展开原始原因',
+      'watch.cleanup.action': '检查无效项',
+      'watch.cleanup.title': '无效监听项',
+      'watch.cleanup.empty': '没有发现无效的监听项。',
+      'watch.cleanup.hint': '这些项目已不存在，或本地 checkout 没有 GitHub remote，建议移除。',
+      'watch.cleanup.remove': '移除 {repo}',
+      'watch.cleanup.removeShort': '移除',
+      'watch.cleanup.done': '已移除 {repo}',
+      'watch.cleanup.failed': '检查无效项失败',
+      'watch.cleanup.checked': '已检查 {count} 个项目',
+      'watch.cleanup.found': '发现 {count} 个无效监听项',
       'watch.failure.focus': '在 Projects 中定位 {repo}',
       'watch.failure.retry': '重试 {repo}',
       'watch.failure.viewAll': '查看全部 {count} 条',
@@ -568,16 +586,33 @@ window.__ModuleLoader__.load({
       'watch.failure.failedSuffix': 'failed to load',
       'watch.failure.category.host-disconnected': 'Host not connected',
       'watch.failure.category.no-remote': 'No GitHub remote',
-      'watch.failure.category.gh-auth': 'gh not signed in or no permission',
+      'watch.failure.category.repo-not-found': 'Repository not found',
+      'watch.failure.category.gh-permission': 'gh has no permission',
+      'watch.failure.category.gh-auth': 'gh not signed in or credentials expired',
+      'watch.failure.category.gh-missing': 'gh CLI not found',
       'watch.failure.category.timeout': 'Network timeout',
       'watch.failure.category.rate-limited': 'API rate limit',
       'watch.failure.category.unknown': 'Unknown error',
       'watch.failure.next.host-disconnected': 'Check the repository connection in settings',
       'watch.failure.next.no-remote': 'Add a GitHub remote to the project',
+      'watch.failure.next.repo-not-found': 'Check the repository name, or remove this watch',
+      'watch.failure.next.gh-permission': 'Check the gh account and repository permissions',
       'watch.failure.next.gh-auth': 'Run gh auth login again',
+      'watch.failure.next.gh-missing': 'Install gh and run gh auth login',
       'watch.failure.next.timeout': 'Check the network and retry',
       'watch.failure.next.rate-limited': 'Wait for the quota reset and retry',
       'watch.failure.next.unknown': 'Check the logs and retry',
+      'watch.failure.raw': 'Show raw reason',
+      'watch.cleanup.action': 'Check watched items',
+      'watch.cleanup.title': 'Invalid watched items',
+      'watch.cleanup.empty': 'No invalid watched items found.',
+      'watch.cleanup.hint': 'These projects no longer exist, or their checkout has no GitHub remote. Remove them.',
+      'watch.cleanup.remove': 'Remove {repo}',
+      'watch.cleanup.removeShort': 'Remove',
+      'watch.cleanup.done': 'Removed {repo}',
+      'watch.cleanup.failed': 'Could not check watched items',
+      'watch.cleanup.checked': 'Checked {count} projects',
+      'watch.cleanup.found': 'Found {count} invalid watched items',
       'watch.failure.focus': 'Locate {repo} in Projects',
       'watch.failure.retry': 'Retry {repo}',
       'watch.failure.viewAll': 'View all {count}',
@@ -1434,6 +1469,13 @@ window.__ModuleLoader__.load({
             body: JSON.stringify(payload),
           }, 20000);
         },
+        async verifyWatch() {
+          return request(WATCH_VERIFY_ROUTE, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: '{}',
+          }, 60000);
+        },
       };
     }
 
@@ -1726,14 +1768,21 @@ window.__ModuleLoader__.load({
       switch (code) {
         case 'host-disconnected':
         case 'path-missing':
-        case 'gh-not-found':
           return 'host-disconnected';
         case 'no-remote':
         case 'remote-mismatch':
           return 'no-remote';
-        case 'gh-auth':
         case 'repo-not-found':
+        case 'not-found':
+          return 'repo-not-found';
+        case 'gh-permission':
+        case 'forbidden':
+          return 'gh-permission';
+        case 'gh-auth':
           return 'gh-auth';
+        case 'gh-not-found':
+        case 'gh-missing':
+          return 'gh-missing';
         case 'timeout':
           return 'timeout';
         case 'rate-limited':
@@ -1778,6 +1827,11 @@ window.__ModuleLoader__.load({
                   el('span', { className: 'tb-failureReason' },
                     ` ${t('watch.failure.failedSuffix')} · ${detail.reason}`)),
                 el('span', { className: 'tb-failureNext' }, detail.next),
+                detail.category === 'unknown' && typeof failure.detail === 'string' && failure.detail.length > 0
+                  ? el('details', { className: 'tb-failureDetail' },
+                    el('summary', null, t('watch.failure.raw')),
+                    el('code', null, failure.detail))
+                  : null,
                 el('button', {
                   type: 'button', className: 'tb-button tb-buttonSmall',
                   title: t('watch.failure.retry', { repo: detail.name }),
@@ -1902,6 +1956,33 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function InvalidReposPanel({ invalid, onRemove, onClose, t }) {
+      return el('section', { className: 'tb-invalidPanel', role: 'region', 'aria-label': t('watch.cleanup.title') },
+        el('div', { className: 'tb-invalidHead' },
+          el('h3', { className: 'tb-invalidTitle' }, t('watch.cleanup.title')),
+          el('button', {
+            type: 'button', className: 'tb-iconButton', 'aria-label': t('action.dismiss'),
+            onClick: onClose,
+          }, el(Glyph, { name: 'close', size: 12 }))),
+        el('p', { className: 'tb-invalidHint' }, t('watch.cleanup.hint')),
+        invalid.length === 0
+          ? el('p', { className: 'tb-invalidEmpty' }, t('watch.cleanup.empty'))
+          : el('ul', { className: 'tb-invalidList' },
+            invalid.map((failure) => {
+              const detail = failureDetail(failure, t);
+              return el('li', { key: failure.repoId, className: 'tb-invalidRow' },
+                el('span', { className: 'tb-invalidName', title: failure.repoId }, detail.name),
+                el('span', { className: 'tb-failureReason' }, detail.reason),
+                el('span', { className: 'tb-invalidNext' }, detail.next),
+                el('button', {
+                  type: 'button', className: 'tb-button tb-buttonSmall',
+                  title: t('watch.cleanup.remove', { repo: detail.name }),
+                  'aria-label': t('watch.cleanup.remove', { repo: detail.name }),
+                  onClick: () => onRemove(failure.repoId),
+                }, t('watch.cleanup.removeShort')));
+            })));
+    }
+
     function SkeletonRows({ columns, rows = 5, t, loadingLabel }) {
       return el('div', { className: 'tb-table tb-skeletonTable', role: 'status', 'aria-label': loadingLabel ?? t('watch.loading') },
         el('div', { className: 'tb-thead', role: 'row' },
@@ -1912,7 +1993,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function ProjectPicker({ t, repos, selectedIds, platform, onToggle, onToggleAll, onAdd }) {
+    function ProjectPicker({ t, repos, selectedIds, platform, onToggle, onToggleAll, onAdd, onVerify }) {
       const [open, setOpen] = useState(false);
       const [search, setSearch] = useState('');
       const list = (Array.isArray(repos) ? repos : []).filter((repo) => repoMatchesSearch(repo, search));
@@ -1973,7 +2054,11 @@ window.__ModuleLoader__.load({
                       loading ? el(Glyph, { name: 'spinner', size: 11 }) : el('span', { className: 'tb-statusDot', 'aria-hidden': true }),
                       failed ? el('span', { className: 'tb-pickerError' }, failureLabel(repo.error, t)) : null));
                 })),
-            el('div', { className: 'tb-popoverFoot' },
+            el('div', { className: 'tb-popoverFoot tb-popoverFootSpread' },
+              el('button', {
+                type: 'button', className: 'tb-button',
+                onClick: () => { setOpen(false); onVerify?.(); },
+              }, el(Glyph, { name: 'warning', size: 12 }), t('watch.cleanup.action')),
               el('button', { type: 'button', className: 'tb-button', onClick: onAdd },
                 el(Glyph, { name: 'plus', size: 12 }), t('project.add')))))
           : null);
@@ -2281,6 +2366,9 @@ window.__ModuleLoader__.load({
       const [confirmRemove, setConfirmRemove] = useState(null);
       const [failuresExpanded, setFailuresExpanded] = useState(false);
       const [highlightRepo, setHighlightRepo] = useState(null);
+      const [invalidOpen, setInvalidOpen] = useState(false);
+      const [invalidRepos, setInvalidRepos] = useState([]);
+      const [verifying, setVerifying] = useState(false);
       const mounted = useRef(true);
       const hasData = useRef(false);
 
@@ -2506,6 +2594,40 @@ window.__ModuleLoader__.load({
           notify('watch.add.failed');
         }
       }, [api, confirmRemove, loadWatch, notify]);
+
+      const verifyInvalid = useCallback(async () => {
+        setVerifying(true);
+        try {
+          const result = await api.verifyWatch();
+          const list = Array.isArray(result?.invalid) ? result.invalid : [];
+          if (mounted.current) {
+            setInvalidRepos(list);
+            setInvalidOpen(true);
+            setModule('watch');
+            setWatchTab('projects');
+            setFiltersOpen(false);
+            notify(list.length === 0 ? 'watch.cleanup.empty' : 'watch.cleanup.found', { count: list.length });
+          }
+        } catch {
+          notify('watch.cleanup.failed');
+        } finally {
+          if (mounted.current) setVerifying(false);
+        }
+      }, [api, notify]);
+
+      const removeInvalid = useCallback(async (repoId) => {
+        try {
+          const result = await api.updateWatchRepo({ action: 'remove', repoId });
+          if (result.ok !== true) throw new Error(result.error ?? 'remove');
+          if (mounted.current) {
+            setInvalidRepos((current) => current.filter((repo) => repo.repoId !== repoId));
+            notify('watch.cleanup.done', { repo: repoId });
+          }
+          void loadWatch();
+        } catch {
+          notify('watch.add.failed');
+        }
+      }, [api, loadWatch, notify]);
 
       const openTask = useCallback((sessionId) => {
         try {
@@ -2748,7 +2870,15 @@ window.__ModuleLoader__.load({
           el('button', { type: 'button', className: 'tb-button', onClick: () => setSelectedRepos(null) },
             t('project.all')));
       } else if (watchTab === 'projects') {
-        watchBody = el('div', null, projectTable, audit);
+        watchBody = el('div', null,
+          invalidOpen ? el(InvalidReposPanel, {
+            invalid: invalidRepos,
+            onRemove: removeInvalid,
+            onClose: () => setInvalidOpen(false),
+            t,
+          }) : null,
+          projectTable,
+          audit);
       } else if (watchTab === 'issues') {
         watchBody = issueView.length === 0
           ? (reposLoading && watchIssues.length === 0
@@ -2773,8 +2903,14 @@ window.__ModuleLoader__.load({
             }, t(label)))),
         el('div', { className: 'tb-watchTools' },
           watchTab === 'projects'
-            ? el('button', { type: 'button', className: 'tb-button', onClick: () => setAddOpen(true) },
-              el(Glyph, { name: 'plus', size: 13 }), t('project.add'))
+            ? el('div', { className: 'tb-watchActions' },
+              el('button', {
+                type: 'button', className: 'tb-button', onClick: () => { void verifyInvalid(); },
+                disabled: verifying,
+              }, verifying ? el(Glyph, { name: 'spinner', size: 13 }) : el(Glyph, { name: 'warning', size: 13 }),
+              t('watch.cleanup.action')),
+              el('button', { type: 'button', className: 'tb-button', onClick: () => setAddOpen(true) },
+                el(Glyph, { name: 'plus', size: 13 }), t('project.add')))
             : filtersTop,
           watchTab === 'projects' ? null : watchSearch,
           el('span', { className: 'tb-watchSpacer' }),
@@ -2892,6 +3028,7 @@ window.__ModuleLoader__.load({
               onToggle: (repoId) => setSelectedRepos((current) => toggleRepoSelection(current, repos, repoId)),
               onToggleAll: toggleAll,
               onAdd: () => setAddOpen(true),
+              onVerify: () => { void verifyInvalid(); },
             }),
             el('span', {
               className: 'tb-globalConn', 'data-tone': connectionState,
@@ -3137,6 +3274,19 @@ window.__ModuleLoader__.load({
 .tb-failureReason{color:var(--dsw-alias-state-error-primary)}
 .tb-failureNext{flex:1;min-width:140px;color:var(--dsw-alias-label-tertiary);font-size:11px}
 .tb-failureToggle{align-self:flex-start;padding:0;border:0;background:transparent;color:var(--dsw-alias-state-business-primary);font:inherit;font-size:11px;text-decoration:underline;cursor:pointer}
+.tb-failureDetail{flex:1 1 100%;font-size:11px;color:var(--dsw-alias-label-tertiary)}
+.tb-failureDetail summary{cursor:pointer;color:var(--dsw-alias-label-secondary)}
+.tb-failureDetail code{display:block;margin-top:2px;padding:4px 6px;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);white-space:pre-wrap;overflow-wrap:anywhere}
+.tb-watchActions{display:flex;align-items:center;gap:var(--tb-space-2);flex-wrap:wrap}
+.tb-invalidPanel{display:flex;flex-direction:column;gap:var(--tb-space-2);padding:var(--tb-space-3);border:1px solid color-mix(in srgb,var(--dsw-alias-state-warn-primary) 45%,var(--dsw-alias-border-l1));border-radius:var(--dsw-radius-lg);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 7%,transparent)}
+.tb-invalidHead{display:flex;align-items:center;justify-content:space-between;gap:var(--tb-space-2)}
+.tb-invalidTitle{margin:0;font-size:12px;font-weight:650;color:var(--dsw-alias-label-primary)}
+.tb-invalidHint{margin:0;font-size:11px;color:var(--dsw-alias-label-tertiary)}
+.tb-invalidEmpty{margin:0;font-size:12px;color:var(--dsw-alias-label-secondary)}
+.tb-invalidList{display:flex;flex-direction:column;gap:2px;margin:0;padding:0;list-style:none}
+.tb-invalidRow{display:flex;align-items:center;gap:var(--tb-space-2);flex-wrap:wrap;min-width:0;font-size:12px}
+.tb-invalidName{min-width:120px;font-weight:650;color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb-invalidNext{flex:1;min-width:120px;color:var(--dsw-alias-label-tertiary);font-size:11px}
 .tb-trow[data-highlight=true]{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:-2px;background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 9%,transparent)}
 .tb-table{display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);overflow-x:auto;overflow-y:hidden}
 .tb-thead,.tb-trow{display:grid;grid-template-columns:var(--tb-cols);align-items:center;min-width:var(--tb-min,900px);gap:0;border-bottom:1px solid var(--dsw-alias-border-l1)}
