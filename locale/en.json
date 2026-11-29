@@ -315,6 +315,7 @@
   "watch.failure.timeout": "Request timed out",
   "watch.failure.gh-failed": "GitHub request failed",
   "board.list.aria": "Task list",
+  "board.listSummary": "Summary",
   "board.sourceAria": "Source: {source}",
   "board.listEmpty": "No matching sessions",
   "board.listEmptyBody": "Adjust the search or the project selection."

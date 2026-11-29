@@ -33,7 +33,6 @@ test('repositories persist across store instances with normalization', async () 
     await store.init()
     const added = await store.addRepo({ repo: 'TZZS/Demo', path: 'E:\\workspaces\\demo', autoClaim: true })
     assert.equal(added.ok, true)
-    await added.persist
     assert.equal(added.repo.id, 'tzzs/demo')
     assert.equal(added.repo.owner, 'tzzs')
     assert.equal(added.repo.autoClaim, true)
@@ -58,12 +57,10 @@ test('invalid, duplicate, and capped repositories are rejected', async () => {
     await store.init()
     assert.deepEqual(await store.addRepo({ repo: 'not-a-repo' }), { ok: false, error: 'invalid-repo' })
     assert.deepEqual(await store.addRepo({ repo: '../escape/x' }), { ok: false, error: 'invalid-repo' })
-    const first = await store.addRepo({ repo: 'a/b' })
-    await first.persist
+    await store.addRepo({ repo: 'a/b' })
     assert.deepEqual(await store.addRepo({ repo: 'A/B' }), { ok: false, error: 'already-watched' })
     for (let index = 0; index < 19; index += 1) {
-      const added = await store.addRepo({ repo: `owner${index}/repo` })
-      await added.persist
+      await store.addRepo({ repo: `owner${index}/repo` })
     }
     assert.deepEqual(await store.addRepo({ repo: 'one/too-many' }), { ok: false, error: 'too-many-repos' })
   } finally {
@@ -76,18 +73,14 @@ test('updates change the path and auto-claim switch; removal keeps the audit', a
   try {
     const store = createWatchStore({ filePath: join(dir, 'watch.json'), now: () => 1_000 })
     await store.init()
-    const added = await store.addRepo({ repo: 'a/b' })
-    await added.persist
-    const updated = store.updateRepo('a/b', { autoClaim: true, path: 'E:\\x' })
-    await updated.persist
+    await store.addRepo({ repo: 'a/b' })
+    const updated = await store.updateRepo('a/b', { autoClaim: true, path: 'E:\\x' })
     assert.equal(updated.ok, true)
     assert.equal(store.repos()[0].autoClaim, true)
     assert.equal(store.repos()[0].path, 'E:\\x')
-    assert.deepEqual(store.updateRepo('missing/repo', { autoClaim: true }), { ok: false, error: 'not-found' })
-    const recorded = store.recordClaim(claim())
-    await recorded.persist
-    const removed = store.removeRepo('a/b')
-    await removed.persist
+    assert.deepEqual(await store.updateRepo('missing/repo', { autoClaim: true }), { ok: false, error: 'not-found' })
+    await store.recordClaim(claim())
+    const removed = await store.removeRepo('a/b')
     assert.equal(removed.ok, true)
     assert.equal(store.repos().length, 0)
     assert.equal(store.claims().length, 1)
@@ -101,15 +94,12 @@ test('markSeen merges, sorts, and keeps only the newest 500 issue numbers', asyn
   try {
     const store = createWatchStore({ filePath: join(dir, 'watch.json') })
     await store.init()
-    const added = await store.addRepo({ repo: 'a/b' })
-    await added.persist
-    const marked = store.markSeen('a/b', [3, 1, 2, 2])
-    await marked.persist
+    await store.addRepo({ repo: 'a/b' })
+    const marked = await store.markSeen('a/b', [3, 1, 2, 2])
     assert.deepEqual(store.repos()[0].seenIssues, [1, 2, 3])
     assert.equal(store.repos()[0].seenInitialized, true)
     const many = Array.from({ length: 505 }, (_value, index) => index + 1)
-    const capped = store.markSeen('a/b', many)
-    await capped.persist
+    const capped = await store.markSeen('a/b', many)
     assert.equal(store.repos()[0].seenIssues.length, 500)
     assert.equal(store.repos()[0].seenIssues[0], 6)
     assert.equal(store.repos()[0].seenIssues.at(-1), 505)
@@ -123,14 +113,11 @@ test('claims validate targets, keep newest first, and answer per key and per ses
   try {
     const store = createWatchStore({ filePath: join(dir, 'watch.json') })
     await store.init()
-    const added = await store.addRepo({ repo: 'tzzs/demo' })
-    await added.persist
-    assert.deepEqual(store.recordClaim(claim({ sessionId: '../bad' })), { ok: false, error: 'invalid-claim' })
-    assert.deepEqual(store.recordClaim(claim({ number: 0 })), { ok: false, error: 'invalid-claim' })
-    const first = store.recordClaim(claim({ sessionId: 'session-one', at: 1_000 }))
-    await first.persist
-    const second = store.recordClaim(claim({ sessionId: 'session-two', at: 2_000, trigger: 'manual' }))
-    await second.persist
+    await store.addRepo({ repo: 'tzzs/demo' })
+    assert.deepEqual(await store.recordClaim(claim({ sessionId: '../bad' })), { ok: false, error: 'invalid-claim' })
+    assert.deepEqual(await store.recordClaim(claim({ number: 0 })), { ok: false, error: 'invalid-claim' })
+    await store.recordClaim(claim({ sessionId: 'session-one', at: 1_000 }))
+    await store.recordClaim(claim({ sessionId: 'session-two', at: 2_000, trigger: 'manual' }))
     assert.deepEqual(store.claims().map((entry) => entry.sessionId), ['session-two', 'session-one'])
     assert.equal(store.latestClaim('tzzs/demo', 'issue', 2).sessionId, 'session-two')
     assert.equal(store.latestClaim('tzzs/demo', 'pr', 2), null)
@@ -152,6 +139,27 @@ test('a corrupt or foreign watch file reads as empty', async () => {
     await writeFile(filePath, JSON.stringify({ version: 99, repos: [{}], claims: [{}] }), 'utf8')
     const foreign = createWatchStore({ filePath })
     assert.deepEqual(await foreign.init(), { repos: [], claims: [] })
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a write that lands before init cannot wipe the existing repository list', async () => {
+  const { dir, cleanup } = await tempDir()
+  try {
+    const filePath = join(dir, 'watch.json')
+    const first = createWatchStore({ filePath })
+    await first.init()
+    await first.addRepo({ repo: 'a/b' })
+    await first.flush()
+
+    const second = createWatchStore({ filePath })
+    const added = await second.addRepo({ repo: 'c/d' })
+    assert.equal(added.ok, true)
+
+    const reloaded = createWatchStore({ filePath })
+    const document = await reloaded.init()
+    assert.deepEqual(document.repos.map((repo) => repo.id).sort(), ['a/b', 'c/d'])
   } finally {
     await cleanup()
   }

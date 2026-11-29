@@ -315,6 +315,7 @@
   "watch.failure.timeout": "请求超时",
   "watch.failure.gh-failed": "GitHub 请求失败",
   "board.list.aria": "任务列表",
+  "board.listSummary": "摘要",
   "board.sourceAria": "来源：{source}",
   "board.listEmpty": "没有匹配的会话",
   "board.listEmptyBody": "调整搜索条件或切换项目。"

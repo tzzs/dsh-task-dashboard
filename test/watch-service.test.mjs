@@ -334,3 +334,115 @@ test('a low GitHub quota blocks the refresh and names the limit instead of faili
     await cleanup()
   }
 })
+
+test('enabling auto-claim before the first successful load never releases the backlog', async () => {
+  const h = harness()
+  h.errors.set('tzzs/demo', 'gh-failed')
+  const { service, cleanup } = await h.make()
+  try {
+    await service.addRepo({ repo: 'tzzs/demo', path: 'E:\workspaces\demo' })
+    await service.refresh('tzzs/demo')
+    assert.equal(service.snapshot().repos[0].connection, 'error')
+    await service.updateRepo('tzzs/demo', { autoClaim: true })
+    h.errors.delete('tzzs/demo')
+    await service.refresh('tzzs/demo')
+    assert.equal(h.starts.length, 0, 'the first successful load baselines the backlog')
+    h.data.get('tzzs/demo').issues.push(issueRow(9))
+    await service.refresh('tzzs/demo')
+    assert.equal(h.starts.length, 1)
+    assert.equal(h.starts[0].number, 9)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('two concurrent starts for one target share one session', async () => {
+  const h = harness()
+  const { service, cleanup } = await h.make()
+  try {
+    await addAndLoad(service)
+    const [first, second] = await Promise.all([
+      service.startTask({ repoId: 'tzzs/demo', kind: 'issue', number: 2 }),
+      service.startTask({ repoId: 'tzzs/demo', kind: 'issue', number: 2 }),
+    ])
+    assert.equal(h.starts.length, 1)
+    assert.equal(first.ok, true)
+    assert.equal(second.ok, true)
+    assert.equal(first.sessionId, second.sessionId)
+    assert.equal(first.reused, false)
+    assert.equal(second.reused, true)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a watermark write failure keeps the fetched rows and the connected state', async () => {
+  const h = harness()
+  const { service, store, cleanup } = await h.make()
+  try {
+    await addAndLoad(service)
+    store.markSeen = async () => { throw Object.assign(new Error('disk'), { code: 'EPERM' }) }
+    await service.refresh('tzzs/demo')
+    const repo = service.snapshot().repos[0]
+    assert.equal(repo.connection, 'connected')
+    assert.equal(repo.issues.length, 2)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a failed repository save is reported instead of a fake success', async () => {
+  const h = harness()
+  const { service, store, cleanup } = await h.make()
+  try {
+    await addAndLoad(service)
+    store.updateRepo = async () => { throw Object.assign(new Error('disk'), { code: 'EPERM' }) }
+    assert.deepEqual(await service.updateRepo('tzzs/demo', { autoClaim: true }), { ok: false, error: 'persist-failed' })
+  } finally {
+    await cleanup()
+  }
+})
+
+test('the timed refresh is armed on init and cleared on dispose', async () => {
+  const timers = []
+  const cleared = []
+  const h = harness()
+  const { store, cleanup } = await h.make()
+  try {
+    const service = createWatchService({
+      store,
+      gh: h.gh,
+      claimer: h.claimer,
+      getTask: () => undefined,
+      now: h.now,
+      logger: { warn() {} },
+      autoStart: true,
+      refreshMs: 5000,
+      setInterval: (fn, ms) => { timers.push({ fn, ms }); return 7 },
+      clearInterval: (id) => { cleared.push(id) },
+    })
+    await service.init()
+    assert.equal(timers.length, 1)
+    assert.equal(timers[0].ms, 5000)
+    service.dispose()
+    assert.deepEqual(cleared, [7])
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a claim whose prompt failed is still recorded in the audit', async () => {
+  const h = harness()
+  h.claimer.start = async (input) => ({ ok: false, error: 'prompt-failed', sessionId: 'session-orphan' })
+  const { service, cleanup } = await h.make()
+  try {
+    await addAndLoad(service)
+    const result = await service.startTask({ repoId: 'tzzs/demo', kind: 'issue', number: 2 })
+    assert.deepEqual(result, { ok: false, error: 'prompt-failed', sessionId: 'session-orphan' })
+    const claims = service.snapshot().claims
+    assert.equal(claims.length, 1)
+    assert.equal(claims[0].sessionId, 'session-orphan')
+  } finally {
+    await cleanup()
+  }
+})

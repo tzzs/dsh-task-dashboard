@@ -82,7 +82,7 @@ test('client issue and PR filters match the host behaviour', () => {
   assert.deepEqual(filterWatchPrs(prs, { filters: { status: 'merged' } }).map((row) => row.number), [2])
   assert.deepEqual(filterWatchPrs(prs, { filters: { status: 'all', draftOnly: true } }).map((row) => row.number), [3])
   assert.deepEqual(filterWatchPrs(prs, {
-    viewer: 'reviewer-b', filters: { status: 'all', show: 'review-requested' },
+    viewer: 'reviewer-b', filters: { status: 'all', show: 'review' },
   }).map((row) => row.number), [1, 2, 3])
   assert.equal(activeFilterCount({ ...PR_FILTER_DEFAULTS, draftOnly: true }, PR_FILTER_DEFAULTS), 1)
   assert.deepEqual(filterWatchPrs(prs, { filters: { status: 'all' }, query: 'is:merged' }).map((row) => row.number), [2])
@@ -394,4 +394,41 @@ test('every new watch string exists in both dictionaries', () => {
   }
   assert.equal(zh['watch.failed'], '{failed} of {total} projects failed to load')
   assert.equal(en['watch.failed'], '{failed} of {total} projects failed to load')
+})
+
+test('the PR filters panel emits the show value the filter understands', () => {
+  const { FiltersPanel } = api
+  let next = null
+  const tree = FiltersPanel({
+    tab: 'prs',
+    filters: { ...PR_FILTER_DEFAULTS },
+    onChange: (value) => { next = value },
+    onClear: () => {},
+    onClose: () => {},
+    t,
+  })
+  const select = walk(tree).find((node) => node.type === 'select' && node.props['aria-label'] === 'Show')
+  assert.ok(select)
+  select.props.onChange({ target: { value: 'review' } })
+  assert.equal(next.show, 'review')
+  const prs = [
+    pr({ number: 1, reviewers: [{ login: 'viewer', state: 'pending' }] }),
+    pr({ number: 2, reviewers: [{ login: 'someone', state: 'approved' }] }),
+  ]
+  assert.deepEqual(
+    filterWatchPrs(prs, { viewer: 'viewer', filters: { status: 'all', show: next.show } }).map((row) => row.number),
+    [1],
+  )
+})
+
+test('the watch API keeps the Host error code on a rejected action', async () => {
+  const client = createClientApi(async () => ({
+    ok: false,
+    status: 409,
+    json: async () => ({ ok: false, error: { code: 'path-missing' } }),
+  }))
+  await assert.rejects(
+    () => client.startWatchTask({ repoId: 'tzzs/demo', kind: 'issue', number: 2, mode: 'work' }),
+    (error) => error.code === 'path-missing' && error.status === 409,
+  )
 })

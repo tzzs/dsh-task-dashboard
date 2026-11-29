@@ -347,6 +347,7 @@ window.__ModuleLoader__.load({
       'watch.failure.timeout': '请求超时',
       'watch.failure.gh-failed': 'GitHub 请求失败',
       'board.list.aria': '任务列表',
+      'board.listSummary': '摘要',
       'board.sourceAria': '来源：{source}',
       'board.listEmpty': '没有匹配的会话',
       'board.listEmptyBody': '调整搜索条件或切换项目。',
@@ -670,6 +671,7 @@ window.__ModuleLoader__.load({
       'watch.failure.timeout': 'Request timed out',
       'watch.failure.gh-failed': 'GitHub request failed',
       'board.list.aria': 'Task list',
+      'board.listSummary': 'Summary',
       'board.sourceAria': 'Source: {source}',
       'board.listEmpty': 'No matching sessions',
       'board.listEmptyBody': 'Adjust the search or the project selection.',
@@ -1001,7 +1003,7 @@ window.__ModuleLoader__.load({
       return list.filter((pr) => {
         if (filters.status !== 'all' && pr.state !== filters.status) return false;
         if (filters.draftOnly === true && pr.isDraft !== true) return false;
-        if (filters.show === 'review-requested') {
+        if (filters.show === 'review') {
           if (viewer.length === 0) return false;
           const reviewers = Array.isArray(pr.reviewers) ? pr.reviewers : [];
           if (!reviewers.some((entry) => String(entry.login).toLowerCase() === viewer && entry.state === 'pending')) return false;
@@ -1338,8 +1340,20 @@ window.__ModuleLoader__.load({
             cache: 'no-store',
             signal: controller.signal,
           });
-          if (!response.ok) throw new Error(`http ${response.status}`);
-          const value = await response.json();
+          let value = null;
+          try {
+            value = await response.json();
+          } catch {
+            value = null;
+          }
+          if (!response.ok) {
+            const failure = new Error(`http ${response.status}`);
+            failure.status = response.status;
+            failure.code = value !== null && typeof value === 'object' && value.error !== undefined
+              ? value.error.code ?? null
+              : null;
+            throw failure;
+          }
           if (value === null || typeof value !== 'object') throw new Error('invalid payload');
           return value;
         } finally {
@@ -2348,8 +2362,8 @@ window.__ModuleLoader__.load({
           setTimeout(() => { if (mounted.current) void loadWatch(); }, 500);
           setTimeout(() => { if (mounted.current) setRefreshingWatch(false); }, 6000);
           return result;
-        } catch {
-          return { ok: false, error: 'persist-failed' };
+        } catch (error) {
+          return { ok: false, error: error?.code ?? 'persist-failed' };
         }
       }, [api, loadWatch, notify]);
 
@@ -2407,8 +2421,8 @@ window.__ModuleLoader__.load({
           notify(result.reused === true ? 'watch.start.reused' : 'watch.start.created');
           void loadWatch();
           void refresh();
-        } catch {
-          notify('watch.start.failed');
+        } catch (error) {
+          notify(error?.code === 'path-missing' ? 'watch.start.pathMissing' : 'watch.start.failed');
         }
       }, [api, loadWatch, refresh, notify]);
 

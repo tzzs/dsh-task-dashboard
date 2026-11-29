@@ -150,3 +150,20 @@ test('no orchestration entry at all is an explicit failure', async () => {
   assert.equal(failure.ok, false)
   assert.equal(failure.error, 'agent-unavailable')
 })
+
+test('a prompt failure still reports the created session so it can be audited', async () => {
+  const controller = {
+    async create() { return { sessionId: 'session-made' } },
+    async prompt() { throw Object.assign(new Error('busy'), { code: 'session/agent-busy' }) },
+  }
+  const claimer = createClaimer({
+    getSessionController: () => controller,
+    pathExists: () => true,
+    randomId: () => 'made',
+    logger: { warn() {} },
+  })
+  const result = await claimer.start({ repo, kind: 'issue', number: 2, title: 'x' })
+  assert.equal(result.ok, false)
+  assert.equal(result.error, 'prompt-failed')
+  assert.equal(result.sessionId, 'session-made')
+})
