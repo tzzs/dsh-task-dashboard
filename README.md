@@ -35,6 +35,9 @@ The core of v0.1 is the LM semantic summary. A deterministic action line tells y
   `is:merged`, `is:draft`, `author:`, `label:`, `assignee:`, `review:`, and free
   text.
 - Per-repository auto-claim for new issues, off by default, audited per claim.
+- A failure banner that names each failed project, classifies the reason (host,
+  GitHub remote, gh auth, timeout, rate limit, unknown), gives the next step,
+  and retries one repository at a time.
 - Chinese and English UI.
 - No DSH core changes. The plugin reads session events and never writes them.
 
@@ -102,8 +105,12 @@ DSH session through the Host Session API, so the session runs the normal agent
 loop with the profile's model and permissions.
 
 A repository that fails to load never hides the rows of a healthy repository. The
-banner above the list reports `N of M projects failed to load` and retries the
-failed repositories only.
+banner names each failed project with a classified reason and a concrete next
+step, for example `ModUI failed to load · No GitHub remote` with
+`Add a GitHub remote to the project`. It shows three rows at a time and folds
+the rest into `View all N`. Every row retries only its own repository. Clicking
+a project name opens the Projects tab and highlights that row. The raw gh or git
+error stays in the Host log.
 
 ### Auto-claim
 
@@ -182,7 +189,9 @@ Task Watch, with real repositories:
 
 ![Task Watch pull requests](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-prs.png)
 
-![Task Watch projects with the claim audit](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-projects.png)
+![Task Watch projects with all sources connected and the claim audit](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-projects.png)
+
+![Task Watch failure banner with per-project reasons and retry](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-failures.png)
 
 ![Task Watch filters](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-filters.png)
 

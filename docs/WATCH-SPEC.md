@@ -92,9 +92,22 @@ ANDed.
 
 - A first load shows skeleton rows.
 - A failed repository never removes the rows of a healthy one.
-- The banner above the list reads `N of M projects failed to load` and offers a
-  retry for the failed repositories.
-- The Projects tab lists every repository with its own retry.
+- The banner above the list names each failed project, the classified reason,
+  and a concrete next step. It shows at most three rows, then offers
+  `View all N` / `查看全部 N 条`.
+- Reasons are classified, never raw errors: `Host not connected` /
+  `未连接 host`, `No GitHub remote` / `未找到 GitHub remote`,
+  `gh not signed in or no permission` / `gh 未登录或无权限`,
+  `Network timeout` / `网络超时`, `API rate limit` / `API 限流`, and
+  `Unknown error` / `未知错误`. Each carries an actionable hint such as
+  `Run gh auth login again` or `Add a GitHub remote to the project`.
+- Every failed row has its own Retry. It re-runs only that repository: the local
+  checkout probe and its gh read.
+- Clicking a project name in the banner switches to the Projects tab and
+  highlights that row.
+- The raw gh stderr or local probe detail stays in the Host log, redacted and
+  bounded; the browser never receives a stack or raw error.
+- The Projects tab lists every repository with its own retry and reason.
 
 ## 3. State chain
 

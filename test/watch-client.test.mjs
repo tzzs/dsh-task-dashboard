@@ -10,7 +10,7 @@ const {
   taskStateValue, projectRunningCount, projectRows, visibleBoardTasks, boardSource,
   boardRows, visibleRepos, repoMatchesSearch, selectionLabel, toggleRepoSelection,
   createClientApi, IssueRow, PrRow, ProjectRow, BoardList, Reviewers, ChecksChip,
-  MergeChip, TaskStateChip, WATCH_ROUTE, WATCH_REFRESH_ROUTE, WATCH_REPOS_ROUTE, WATCH_START_ROUTE,
+  MergeChip, TaskStateChip, failureCategory, failureDetail, FailureBanner, WATCH_ROUTE, WATCH_REFRESH_ROUTE, WATCH_REPOS_ROUTE, WATCH_START_ROUTE,
 } = api
 
 const t = (key, params) => translate(zh, key, params)
@@ -289,11 +289,14 @@ test('project rows show counts, running tasks, connection errors, and auto-claim
     running: 1, issuesOpen: 1, issuesTotal: 2, prsOpen: 1, prsTotal: 1,
   }
   const tree = ProjectRow({
-    row, t, confirming: false,
+    row, t, confirming: false, highlighted: true,
     onToggleAutoClaim: () => { toggled += 1; },
     onRemove: () => {},
     onRetry: () => { retried += 1; },
   })
+  const rowNode = walk(tree).find((node) => node.type === 'div' && node.props.className === 'tb-trow')
+  assert.equal(rowNode.props['data-highlight'], true)
+  assert.equal(rowNode.props.id, 'tb-project-tzzs/demo')
   const text = strings(tree).join('')
   assert.match(text, /demo/)
   assert.match(text, /1 \/ 2/)
@@ -392,7 +395,7 @@ test('every new watch string exists in both dictionaries', () => {
     assert.equal(typeof zh[key], 'string', `zh:${key}`)
     assert.equal(typeof en[key], 'string', `en:${key}`)
   }
-  assert.equal(zh['watch.failed'], '{failed} of {total} projects failed to load')
+  assert.equal(zh['watch.failed'], '{failed} / {total} 个项目加载失败')
   assert.equal(en['watch.failed'], '{failed} of {total} projects failed to load')
 })
 
@@ -431,4 +434,96 @@ test('the watch API keeps the Host error code on a rejected action', async () =>
     () => client.startWatchTask({ repoId: 'tzzs/demo', kind: 'issue', number: 2, mode: 'work' }),
     (error) => error.code === 'path-missing' && error.status === 409,
   )
+})
+
+test('failure codes map to the six UI reasons in both languages', () => {
+  const mapping = {
+    'host-disconnected': 'host-disconnected',
+    'gh-not-found': 'host-disconnected',
+    'no-remote': 'no-remote',
+    'remote-mismatch': 'no-remote',
+    'gh-auth': 'gh-auth',
+    'repo-not-found': 'gh-auth',
+    timeout: 'timeout',
+    'rate-limited': 'rate-limited',
+    'gh-failed': 'unknown',
+    mystery: 'unknown',
+  }
+  for (const [code, category] of Object.entries(mapping)) {
+    assert.equal(failureCategory(code), category, code)
+  }
+  for (const dictionary of [zh, en]) {
+    for (const category of ['host-disconnected', 'no-remote', 'gh-auth', 'timeout', 'rate-limited', 'unknown']) {
+      assert.equal(typeof dictionary['watch.failure.category.' + category], 'string')
+      assert.equal(typeof dictionary['watch.failure.next.' + category], 'string')
+    }
+    assert.equal(typeof dictionary['watch.failure.viewAll'], 'string')
+    assert.equal(typeof dictionary['watch.failure.failedSuffix'], 'string')
+  }
+  const detail = failureDetail({ repoId: 'tzzs/demo', repoName: 'demo', error: 'gh-auth' }, t)
+  assert.equal(detail.category, 'gh-auth')
+  assert.equal(detail.name, 'demo')
+  assert.equal(detail.reason, 'gh 未登录或无权限')
+  assert.equal(detail.next, '重新登录 gh')
+})
+
+function failure(repoName, error = 'gh-auth') {
+  return { repoId: `tzzs/${repoName}`, repoName, error, category: failureCategory(error), retryable: true }
+}
+
+test('the banner names each failed project, reason, next step, and retry target', () => {
+  let retried = null
+  let focused = null
+  const tree = FailureBanner({
+    failures: [failure('ModUI'), failure('tzzs.github.io', 'no-remote')],
+    total: 4, expanded: false,
+    onToggleExpand: () => {},
+    onRetry: (repoId) => { retried = repoId; },
+    onFocus: (repoId) => { focused = repoId; },
+    t,
+  })
+  const text = strings(tree).join(' | ')
+  assert.match(text, /2 \/ 4 个项目加载失败/)
+  assert.match(text, /ModUI/)
+  assert.match(text, /加载失败 · gh 未登录或无权限/)
+  assert.match(text, /重新登录 gh/)
+  assert.match(text, /tzzs\.github\.io/)
+  assert.match(text, /加载失败 · 未找到 GitHub remote/)
+  assert.equal(text.includes('查看全部'), false)
+
+  const name = walk(tree).find((node) => node.type === 'button' && node.props.className === 'tb-failureName' && strings(node.children).join('') === 'ModUI')
+  name.props.onClick()
+  assert.equal(focused, 'tzzs/ModUI')
+
+  const retry = walk(tree).find((node) => node.type === 'button' && String(node.props['aria-label']).includes('重试 ModUI'))
+  retry.props.onClick()
+  assert.equal(retried, 'tzzs/ModUI')
+})
+
+test('more than three failures fold and expand', () => {
+  const failures = [failure('a'), failure('b'), failure('c'), failure('d')]
+  let expanded = false
+  let toggled = 0
+  const tree = FailureBanner({
+    failures, total: 4, expanded,
+    onToggleExpand: () => { toggled += 1; },
+    onRetry: () => {}, onFocus: () => {}, t,
+  })
+  assert.equal(walk(tree).filter((node) => node.type === 'li').length, 3)
+  const toggle = walk(tree).find((node) => node.type === 'button' && strings(node.children).join('') === '查看全部 4 条')
+  assert.ok(toggle)
+  toggle.props.onClick()
+  assert.equal(toggled, 1)
+
+  expanded = true
+  const full = FailureBanner({
+    failures, total: 4, expanded,
+    onToggleExpand: () => {}, onRetry: () => {}, onFocus: () => {}, t,
+  })
+  assert.equal(walk(full).filter((node) => node.type === 'li').length, 4)
+  assert.ok(walk(full).find((node) => node.type === 'button' && strings(node.children).join('') === '收起'))
+})
+
+test('an empty failure list renders no banner', () => {
+  assert.equal(FailureBanner({ failures: [], total: 4, expanded: false, onToggleExpand: () => {}, onRetry: () => {}, onFocus: () => {}, t }), null)
 })

@@ -30,6 +30,7 @@ v0.1 的核心是 LM 语义摘要。确定性动作行说明刚刚发生了什�
 - 同一行同时显示 Issue 状态、PR 状态（含检查结果）和对应 DSH 会话的任务状态。
 - 类 GitHub 查询语法：`is:issue`、`is:pr`、`is:open`、`is:closed`、`is:merged`、`is:draft`、`author:`、`label:`、`assignee:`、`review:` 以及自由文本。
 - 按仓库开启的自动认领，默认关闭，每次认领都有审计记录。
+- 失败横幅写清具体项目与分类原因（host、GitHub remote、gh 权限、超时、限流、未知），给出可执行下一步，并按项目单独重试。
 - 中文和英文界面。
 - 不修改 DSH 核心。插件只读会话事件，不写会话日志。
 
@@ -89,7 +90,7 @@ dsh --profile web --port 0
 
 `Filters` 弹层放结构化筛选，查询框支持 `is:issue`、`is:pr`、`is:open`、`is:closed`、`is:merged`、`is:draft`、`author:`、`label:`、`assignee:`、`review:` 和自由文本。Start 通过 DSH 自带的 Session API 开会话，因此走的是正常的 agent 循环，使用 profile 的模型和权限。
 
-某个仓库加载失败不会影响其它仓库的数据。列表上方的提示条会显示「N of M projects failed to load」，并只重试失败的仓库。
+某个仓库加载失败不会影响其它仓库的数据。列表上方的横幅会逐条写清失败项目、分类原因和下一步，例如「ModUI 加载失败 · 未找到 GitHub remote」加「在项目里添加 GitHub remote」。最多显示 3 条，其余折叠成「查看全部 N 条」。每行只重试自己的仓库。点项目名会跳到 Projects 页并高亮那一行。原始 gh 或 git 错误只留在 Host 日志里。
 
 ### 自动认领
 
@@ -156,7 +157,9 @@ Host 把每个会话归约成有界事实，然后调用 `ctx.llm.prepareCall`�
 
 ![任务监听 PRs](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-prs.png)
 
-![任务监听 Projects 与认领记录](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-projects.png)
+![任务监听 Projects：全部连接成功与认领记录](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-projects.png)
+
+![任务监听失败横幅：逐项目原因与单独重试](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-failures.png)
 
 ![任务监听筛选弹层](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-filters.png)
 
