@@ -4,6 +4,7 @@ coverage/
 .agents/
 .audit/
 .dsh-test/
+.acceptance-scratch/
 .playwright-mcp/
 
 *.log
