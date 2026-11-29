@@ -1,0 +1,336 @@
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import test from 'node:test'
+import { createWatchService } from '../lib/watch/service.js'
+import { createWatchStore } from '../lib/watch/store.js'
+import { tempDir } from './helpers.mjs'
+
+function issueRow(number, overrides = {}) {
+  return {
+    number,
+    title: `Issue ${number}`,
+    state: 'OPEN',
+    author: { login: 'tzzs' },
+    labels: [],
+    assignees: [],
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: `2026-01-0${Math.min(number, 9)}T00:00:00Z`,
+    url: `https://github.com/tzzs/demo/issues/${number}`,
+    ...overrides,
+  }
+}
+
+function prRow(number, overrides = {}) {
+  return {
+    number,
+    title: `PR ${number}`,
+    state: 'OPEN',
+    isDraft: false,
+    author: { login: 'tzzs' },
+    labels: [],
+    assignees: [],
+    reviewRequests: [],
+    reviews: [],
+    statusCheckRollup: [],
+    mergeable: 'MERGEABLE',
+    mergeStateStatus: 'CLEAN',
+    closingIssuesReferences: [],
+    body: '',
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-02T00:00:00Z',
+    url: `https://github.com/tzzs/demo/pull/${number}`,
+    ...overrides,
+  }
+}
+
+function harness(options = {}) {
+  const ghExtra = typeof options.quota === 'function' ? { quota: options.quota } : {}
+  const data = new Map()
+  const errors = new Map()
+  const calls = []
+  data.set('tzzs/demo', { issues: [issueRow(1), issueRow(2)], prs: [prRow(10)] })
+  const gh = {
+    ...ghExtra,
+    async viewer() {
+      return options.viewer ?? { ok: true, login: 'tzzs', error: null }
+    },
+    async fetchRepo(repo) {
+      calls.push(repo.id)
+      const error = errors.get(repo.id)
+      if (error !== undefined) {
+        const failure = new Error(error)
+        failure.code = error
+        throw failure
+      }
+      const value = data.get(repo.id) ?? { issues: [], prs: [] }
+      return { issues: value.issues.slice(), prs: value.prs.slice() }
+    },
+  }
+  const starts = []
+  const claimer = {
+    async start(input) {
+      starts.push(input)
+      if (options.claimError !== undefined) return { ok: false, error: options.claimError }
+      return { ok: true, sessionId: `session-claim-${starts.length}` }
+    },
+  }
+  const tasks = new Map()
+  let clock = 1_000
+  const now = () => clock
+  return {
+    gh, claimer, starts, calls, data, errors, tasks,
+    advance: (ms) => { clock += ms },
+    now,
+    make: async (storeOptions = {}) => {
+      const { dir, cleanup } = await tempDir()
+      const store = createWatchStore({ filePath: join(dir, 'watch.json'), now })
+      const service = createWatchService({
+        store,
+        gh,
+        claimer,
+        getTask: (sessionId) => tasks.get(sessionId),
+        now,
+        logger: { warn() {} },
+        autoStart: false,
+        platform: 'win32',
+        ...storeOptions,
+      })
+      await service.init()
+      return { service, store, cleanup }
+    },
+  }
+}
+
+async function addAndLoad(service, repo = 'tzzs/demo', extra = {}) {
+  const added = await service.addRepo({ repo, path: 'E:\\workspaces\\demo', autoClaim: false, ...extra })
+  assert.equal(added.ok, true)
+  await service.refresh(added.repo.id)
+  return added.repo
+}
+
+test('a repo loads issues and PRs into the snapshot with counts and a connected source', async () => {
+  const h = harness()
+  const { service, cleanup } = await h.make()
+  try {
+    await addAndLoad(service)
+    const snapshot = service.snapshot()
+    assert.equal(snapshot.github.status, 'connected')
+    assert.equal(snapshot.viewer.login, 'tzzs')
+    assert.equal(snapshot.platform, 'win32')
+    assert.equal(snapshot.repos.length, 1)
+    const repo = snapshot.repos[0]
+    assert.equal(repo.connection, 'connected')
+    assert.equal(repo.issues.length, 2)
+    assert.equal(repo.prs.length, 1)
+    assert.deepEqual(repo.counts, { issues: 2, openIssues: 2, prs: 1, openPrs: 1 })
+    assert.deepEqual(snapshot.failures, [])
+    assert.equal(service.isInitialized(), true)
+    assert.equal(service.linkForSession('missing'), null)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('one failed repo does not hide another, and retry fetches only the failed repo', async () => {
+  const h = harness()
+  h.data.set('tzzs/other', { issues: [issueRow(3)], prs: [] })
+  h.errors.set('tzzs/other', 'rate-limited')
+  const { service, cleanup } = await h.make()
+  try {
+    await service.addRepo({ repo: 'tzzs/demo', path: 'E:\\workspaces\\demo' })
+    await service.addRepo({ repo: 'tzzs/other', path: 'E:\\workspaces\\other' })
+    await service.refresh()
+    let snapshot = service.snapshot()
+    assert.equal(snapshot.repos.find((repo) => repo.id === 'tzzs/demo').connection, 'connected')
+    const other = snapshot.repos.find((repo) => repo.id === 'tzzs/other')
+    assert.equal(other.connection, 'error')
+    assert.equal(other.error, 'rate-limited')
+    assert.deepEqual(snapshot.failures, [{ repoId: 'tzzs/other', error: 'rate-limited' }])
+    const before = h.calls.filter((id) => id === 'tzzs/demo').length
+    h.errors.delete('tzzs/other')
+    await service.refresh('tzzs/other')
+    assert.equal(h.calls.filter((id) => id === 'tzzs/demo').length, before)
+    snapshot = service.snapshot()
+    assert.equal(snapshot.repos.find((repo) => repo.id === 'tzzs/other').connection, 'connected')
+    assert.equal(snapshot.repos.find((repo) => repo.id === 'tzzs/other').issues.length, 1)
+    assert.deepEqual(snapshot.failures, [])
+  } finally {
+    await cleanup()
+  }
+})
+
+test('gh unavailability marks the source but still isolates a repo failure', async () => {
+  const h = harness({ viewer: { ok: false, login: '', error: 'gh-auth' } })
+  const { service, cleanup } = await h.make()
+  try {
+    await addAndLoad(service)
+    const snapshot = service.snapshot()
+    assert.deepEqual(snapshot.github, { status: 'error', error: 'gh-auth' })
+    assert.equal(snapshot.repos[0].connection, 'connected')
+  } finally {
+    await cleanup()
+  }
+})
+
+test('the cache serves repeats and force refresh bypasses it', async () => {
+  const h = harness()
+  const { service, cleanup } = await h.make()
+  try {
+    const repo = await addAndLoad(service)
+    const calls = h.calls.length
+    await service.refresh(repo.id, { force: false })
+    assert.equal(h.calls.length, calls)
+    h.advance(60_000)
+    await service.refresh(repo.id, { force: false })
+    assert.equal(h.calls.length, calls + 1)
+    await service.refresh(repo.id, { force: true })
+    assert.equal(h.calls.length, calls + 2)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('the first successful load baselines issues and claims none, even with auto-claim on', async () => {
+  const h = harness()
+  const { service, cleanup } = await h.make()
+  try {
+    await addAndLoad(service, 'tzzs/demo', { autoClaim: true })
+    assert.equal(h.starts.length, 0)
+    h.data.get('tzzs/demo').issues.push(issueRow(3))
+    await service.refresh('tzzs/demo')
+    assert.equal(h.starts.length, 1)
+    assert.equal(h.starts[0].number, 3)
+    assert.equal(h.starts[0].trigger, 'auto')
+    const snapshot = service.snapshot()
+    assert.equal(snapshot.claims.length, 1)
+    assert.equal(snapshot.claims[0].sessionId, 'session-claim-1')
+    assert.equal(service.linkForSession('session-claim-1').number, 3)
+    await service.refresh('tzzs/demo')
+    assert.equal(h.starts.length, 1)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('auto-claim off never claims, and enabling it does not claim the backlog', async () => {
+  const h = harness()
+  const { service, cleanup } = await h.make()
+  try {
+    await addAndLoad(service)
+    h.data.get('tzzs/demo').issues.push(issueRow(4))
+    await service.refresh('tzzs/demo')
+    assert.equal(h.starts.length, 0)
+    await service.updateRepo('tzzs/demo', { autoClaim: true })
+    await service.refresh('tzzs/demo')
+    assert.equal(h.starts.length, 0)
+    h.data.get('tzzs/demo').issues.push(issueRow(5))
+    await service.refresh('tzzs/demo')
+    assert.equal(h.starts.length, 1)
+    assert.equal(h.starts[0].number, 5)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a failed auto-claim retries after the backoff and records nothing until it succeeds', async () => {
+  const h = harness({ claimError: 'path-missing' })
+  const { service, cleanup } = await h.make({ claimRetryMs: 60_000 })
+  try {
+    await addAndLoad(service, 'tzzs/demo', { autoClaim: true })
+    h.data.get('tzzs/demo').issues.push(issueRow(6))
+    await service.refresh('tzzs/demo')
+    assert.equal(h.starts.length, 1)
+    assert.equal(service.snapshot().claims.length, 0)
+    await service.refresh('tzzs/demo')
+    assert.equal(h.starts.length, 1, 'backoff suppresses an immediate retry')
+    h.advance(60_000)
+    await service.refresh('tzzs/demo')
+    assert.equal(h.starts.length, 2)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('manual Start records an auditable link and reuses a live session', async () => {
+  const h = harness()
+  const { service, cleanup } = await h.make()
+  try {
+    await addAndLoad(service)
+    const first = await service.startTask({ repoId: 'tzzs/demo', kind: 'issue', number: 2 })
+    assert.deepEqual(first, { ok: true, sessionId: 'session-claim-1', reused: false })
+    assert.equal(h.starts[0].trigger, 'manual')
+    assert.equal(service.linkForSession('session-claim-1').title, 'Issue 2')
+    h.tasks.set('session-claim-1', { state: 'running' })
+    const reused = await service.startTask({ repoId: 'tzzs/demo', kind: 'issue', number: 2 })
+    assert.deepEqual(reused, { ok: true, sessionId: 'session-claim-1', reused: true })
+    assert.equal(h.starts.length, 1)
+    h.tasks.set('session-claim-1', { state: 'ended' })
+    const second = await service.startTask({ repoId: 'tzzs/demo', kind: 'pr', number: 10, mode: 'review' })
+    assert.equal(second.ok, true)
+    assert.equal(second.reused, false)
+    assert.equal(h.starts[1].mode, 'review')
+    assert.equal(service.snapshot().claims.length, 2)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('Start rejects unknown repos, unknown targets, and claimer failures', async () => {
+  const h = harness()
+  const { service, cleanup } = await h.make()
+  try {
+    await addAndLoad(service)
+    assert.deepEqual(await service.startTask({ repoId: 'nope/nope', kind: 'issue', number: 2 }), { ok: false, error: 'not-found' })
+    assert.deepEqual(await service.startTask({ repoId: 'tzzs/demo', kind: 'issue', number: 99 }), { ok: false, error: 'not-found' })
+    assert.deepEqual(await service.startTask({ repoId: 'tzzs/demo', kind: 'issue', number: 0 }), { ok: false, error: 'invalid-target' })
+    assert.deepEqual(await service.startTask({ repoId: 'tzzs/demo', kind: 'wat', number: 2 }), { ok: false, error: 'invalid-target' })
+    const failing = harness({ claimError: 'path-missing' })
+    const other = await failing.make()
+    try {
+      await addAndLoad(other.service)
+      assert.deepEqual(
+        await other.service.startTask({ repoId: 'tzzs/demo', kind: 'issue', number: 2 }),
+        { ok: false, error: 'path-missing' },
+      )
+      assert.equal(other.service.snapshot().claims.length, 0)
+    } finally {
+      await other.cleanup()
+    }
+  } finally {
+    await cleanup()
+  }
+})
+
+test('repositories can be removed and their claims remain in the audit', async () => {
+  const h = harness()
+  const { service, cleanup } = await h.make()
+  try {
+    await addAndLoad(service)
+    await service.startTask({ repoId: 'tzzs/demo', kind: 'issue', number: 2 })
+    assert.equal((await service.removeRepo('tzzs/demo')).ok, true)
+    assert.equal(service.snapshot().repos.length, 0)
+    assert.equal(service.snapshot().claims.length, 1)
+    assert.deepEqual(await service.removeRepo('tzzs/demo'), { ok: false, error: 'not-found' })
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a low GitHub quota blocks the refresh and names the limit instead of failing every repo', async () => {
+  const h = harness({ quota: async () => ({ remaining: 12, reset: 9_999_999_999_000 }) })
+  const { service, cleanup } = await h.make()
+  try {
+    await addAndLoad(service)
+    const before = h.calls.length
+    await service.refresh()
+    assert.equal(h.calls.length, before, 'no gh call is made while the quota is low')
+    const snapshot = service.snapshot()
+    assert.equal(snapshot.github.status, 'error')
+    assert.equal(snapshot.github.error, 'rate-limited')
+    assert.equal(snapshot.failures.length, 1)
+    assert.equal(snapshot.failures[0].error, 'rate-limited')
+    assert.equal(snapshot.repos[0].connection, 'error')
+  } finally {
+    await cleanup()
+  }
+})

@@ -70,7 +70,10 @@ test('the host plugin registers three routes, ingests live sessions, and forward
     apply(ctx)
     await flush()
 
-    assert.deepEqual([...routes.keys()].sort(), ['/task-board/events', '/task-board/state', '/task-board/summary'])
+    assert.deepEqual([...routes.keys()].sort(), [
+      '/task-board/events', '/task-board/state', '/task-board/summary',
+      '/task-board/watch', '/task-board/watch/refresh', '/task-board/watch/repos', '/task-board/watch/start',
+    ])
     assert.deepEqual([...listeners.keys()].sort(), ['session/created', 'session/disposed', 'session/event', 'workspace/session-archived', 'workspace/session-unarchiving'])
 
     const first = new FakeResponse()
