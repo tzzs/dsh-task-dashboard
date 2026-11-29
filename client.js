@@ -13,7 +13,13 @@ window.__ModuleLoader__.load({
     const STATE_ROUTE = '/task-board/state';
     const EVENTS_ROUTE = '/task-board/events';
     const SUMMARY_ROUTE = '/task-board/summary';
+    const WATCH_ROUTE = '/task-board/watch';
+    const WATCH_REFRESH_ROUTE = '/task-board/watch/refresh';
+    const WATCH_REPOS_ROUTE = '/task-board/watch/repos';
+    const WATCH_START_ROUTE = '/task-board/watch/start';
     const REQUEST_TIMEOUT_MS = 10000;
+    const WATCH_POLL_MS = 15000;
+    const WATCH_REFRESH_POLL_MS = 1200;
     const STATE_ORDER = ['running', 'attention', 'background', 'continuable', 'ended'];
     const STATE_TONE = {
       running: 'business',
@@ -166,6 +172,184 @@ window.__ModuleLoader__.load({
       'board.aria': '任务看板，{count} 个会话',
       'board.columns': '任务状态列',
       'board.counts': '各状态数量',
+      'module.switchAria': '切换模块',
+      'module.board': '任务看板',
+      'module.watch': '任务监听',
+      'view.board': '看板',
+      'view.list': '列表',
+      'view.modeAria': '视图切换',
+      'project.all': '全部项目',
+      'project.selectedCount': '{count} 个项目',
+      'project.search': '搜索项目…',
+      'project.empty': '还没有监听项目',
+      'project.add': '监听仓库',
+      'project.addTitle': '添加监听仓库',
+      'project.repo': '仓库',
+      'project.repoPlaceholder': 'owner/name',
+      'project.path': '本地路径',
+      'project.pathPlaceholder': 'E:\\workspaces\\xxx',
+      'project.pathHint': '自动认领需要一个已存在的本地目录。',
+      'project.autoClaim': '自动认领新 Issue',
+      'project.addAction': '添加',
+      'project.cancel': '取消',
+      'project.remove': '移除',
+      'project.removeConfirm': '再次点击确认移除',
+      'project.githubOnly': '仅 GitHub',
+      'project.host.win32': '本地 Windows',
+      'project.host.darwin': '本地 macOS',
+      'project.host.linux': '本地 Linux',
+      'project.connection.connected': '已连接',
+      'project.connection.loading': '连接中…',
+      'project.connection.error': '未连接',
+      'project.selectAll': '全选',
+      'project.noneSelected': '没有选择项目',
+      'project.retry': '重试',
+      'connection.github': 'GitHub',
+      'connection.connected': '已连接',
+      'connection.error': '未连接',
+      'connection.checking': '检查中…',
+      'connection.failed': '{count} 个源未连接',
+      'connection.projects': '{count} 个项目',
+      'watch.tab.issues': 'Issues',
+      'watch.tab.prs': 'PRs',
+      'watch.tab.projects': 'Projects',
+      'watch.filters': 'Filters',
+      'watch.filters.active': '{count} 项',
+      'watch.filters.issuesTitle': 'Issue 筛选',
+      'watch.filters.prsTitle': 'PR 筛选',
+      'watch.query.placeholder': '搜索标题、#编号，或 is:issue is:open…',
+      'watch.query.label': '查询',
+      'watch.refresh': '刷新',
+      'watch.refreshing': '刷新中…',
+      'watch.loading': '正在加载监听项目…',
+      'watch.failed': '{failed} of {total} projects failed to load',
+      'watch.failedRetry': '重试失败的项目',
+      'watch.offline': '无法读取监听数据。',
+      'watch.offlineBody': '检查插件是否启用，然后重试。',
+      'watch.empty.issues': '没有匹配的 Issue',
+      'watch.empty.prs': '没有匹配的 PR',
+      'watch.empty.projects': '还没有监听项目',
+      'watch.empty.body': '调整筛选，或添加一个 GitHub 仓库。',
+      'watch.empty.projectsBody': '监听仓库后，这里会汇总 Issue、PR 与运行中的 DSH 任务。',
+      'watch.column.id': 'ID',
+      'watch.column.title': '标题',
+      'watch.column.issue': 'Issue',
+      'watch.column.pr': 'PR',
+      'watch.column.task': '任务',
+      'watch.column.source': '来源',
+      'watch.column.updated': '更新',
+      'watch.column.actions': '操作',
+      'watch.column.reviewers': 'REVIEWERS',
+      'watch.column.checks': 'CHECKS',
+      'watch.column.merge': 'MERGE',
+      'watch.column.start': 'Start',
+      'watch.column.project': '项目',
+      'watch.column.issueCount': 'Issue 数',
+      'watch.column.prCount': 'PR 数',
+      'watch.column.running': '运行中任务',
+      'watch.column.connection': '连接状态',
+      'watch.column.autoClaim': '自动认领',
+      'watch.issue.context': '{repo} · {author}',
+      'watch.issue.open': 'Open',
+      'watch.issue.closed': 'Closed',
+      'watch.pr.none': '无 PR',
+      'watch.pr.open': 'Open',
+      'watch.pr.merged': 'Merged',
+      'watch.pr.closed': 'Closed',
+      'watch.pr.draft': 'Draft',
+      'watch.pr.linkedIssue': 'Issue #{number}',
+      'watch.checks.success': '通过',
+      'watch.checks.failure': '失败',
+      'watch.checks.pending': '检查中',
+      'watch.checks.none': '无检查',
+      'watch.checks.summary': '{passing}/{total} 通过',
+      'watch.merge.ready': '可合并',
+      'watch.merge.conflict': '有冲突',
+      'watch.merge.blocked': '已阻塞',
+      'watch.merge.draft': '草稿',
+      'watch.merge.behind': '需更新',
+      'watch.merge.checks': '检查未过',
+      'watch.merge.unknown': '未知',
+      'watch.review.approved': '已批准',
+      'watch.review.changes_requested': '需修改',
+      'watch.review.pending': '待审',
+      'watch.review.commented': '已评论',
+      'watch.review.dismissed': '已驳回',
+      'watch.review.none': '无人审查',
+      'watch.reviewer.more': '+{count}',
+      'watch.reviewer.aria': '{login}：{state}',
+      'watch.start.action': 'Start',
+      'watch.start.menu': '开始菜单',
+      'watch.start.work': '开始任务',
+      'watch.start.review': '审查 PR',
+      'watch.start.fix': '继续 PR',
+      'watch.start.created': '已创建会话',
+      'watch.start.reused': '已复用现有会话',
+      'watch.start.failed': '无法创建任务',
+      'watch.start.pathMissing': '本地路径不存在，无法自动认领。',
+      'watch.start.openSession': '打开会话',
+      'watch.task.none': '—',
+      'watch.task.open': '打开任务会话 {session}',
+      'watch.source.session': '会话',
+      'watch.source.github': 'GitHub #{number}',
+      'watch.project.running': '{count} 个运行中',
+      'watch.project.failed': '加载失败：{code}',
+      'watch.project.lastUpdated': '更新于 {time}',
+      'watch.project.issues': '{open}/{total} open',
+      'watch.project.prs': '{open}/{total} open',
+      'watch.autoClaim.on': '已开启',
+      'watch.autoClaim.off': '已关闭',
+      'watch.autoClaim.toggle': '切换 {repo} 的自动认领',
+      'watch.audit.title': '认领记录',
+      'watch.audit.empty': '还没有认领记录。',
+      'watch.audit.trigger.auto': '自动',
+      'watch.audit.trigger.manual': '手动',
+      'watch.audit.row': '{repo} #{number} · {session}',
+      'watch.audit.aria': '{repo} #{number}，{trigger}，会话 {session}',
+      'watch.filter.state': 'State',
+      'watch.filter.state.open': 'Open',
+      'watch.filter.state.closed': 'Closed',
+      'watch.filter.state.any': 'Any',
+      'watch.filter.preset': 'Preset',
+      'watch.filter.preset.open': 'Open',
+      'watch.filter.preset.assigned': '分配给我',
+      'watch.filter.status': 'Status',
+      'watch.filter.status.open': 'Open',
+      'watch.filter.status.merged': 'Merged',
+      'watch.filter.status.closed': 'Closed',
+      'watch.filter.status.all': 'All',
+      'watch.filter.show': 'Show',
+      'watch.filter.show.everyone': 'Everyone',
+      'watch.filter.show.review': '待我审查',
+      'watch.filter.show.authored': '我创建的',
+      'watch.filter.draftOnly': 'Draft only',
+      'watch.filter.author': 'Author',
+      'watch.filter.label': 'Label',
+      'watch.filter.assignee': 'Assignee',
+      'watch.filter.review': 'Review from',
+      'watch.filter.any': '任意',
+      'watch.filter.clear': '清除',
+      'watch.filter.close': '完成',
+      'watch.filter.aria': '筛选条件',
+      'watch.add.added': '已添加 {repo}',
+      'watch.add.removed': '已移除 {repo}',
+      'watch.add.updated': '已更新',
+      'watch.add.failed': '操作失败',
+      'watch.add.invalidRepo': '请输入 owner/name 形式的仓库。',
+      'watch.add.pathMissing': '本地路径必须是已存在的目录。',
+      'watch.add.duplicate': '该仓库已在监听列表中。',
+      'watch.add.tooMany': '监听仓库数量已达上限。',
+      'watch.add.persistFailed': '无法保存监听配置。',
+      'watch.failure.gh-not-found': '找不到 gh CLI',
+      'watch.failure.gh-auth': 'gh 未登录',
+      'watch.failure.repo-not-found': '仓库不存在或无权限',
+      'watch.failure.rate-limited': 'GitHub 限流',
+      'watch.failure.timeout': '请求超时',
+      'watch.failure.gh-failed': 'GitHub 请求失败',
+      'board.list.aria': '任务列表',
+      'board.sourceAria': '来源：{source}',
+      'board.listEmpty': '没有匹配的会话',
+      'board.listEmptyBody': '调整搜索条件或切换项目。',
     };
 
     const en = {
@@ -311,6 +495,184 @@ window.__ModuleLoader__.load({
       'board.aria': 'Task board, {count} sessions',
       'board.columns': 'Task state columns',
       'board.counts': 'Counts by state',
+      'module.switchAria': 'Switch module',
+      'module.board': 'Task board',
+      'module.watch': 'Task watch',
+      'view.board': 'Board',
+      'view.list': 'List',
+      'view.modeAria': 'View switch',
+      'project.all': 'All projects',
+      'project.selectedCount': '{count} projects',
+      'project.search': 'Search projects…',
+      'project.empty': 'No watched projects yet',
+      'project.add': 'Watch repository',
+      'project.addTitle': 'Add watched repository',
+      'project.repo': 'Repository',
+      'project.repoPlaceholder': 'owner/name',
+      'project.path': 'Local path',
+      'project.pathPlaceholder': 'E:\\workspaces\\xxx',
+      'project.pathHint': 'Auto-claim needs an existing local checkout.',
+      'project.autoClaim': 'Auto-claim new issues',
+      'project.addAction': 'Add',
+      'project.cancel': 'Cancel',
+      'project.remove': 'Remove',
+      'project.removeConfirm': 'Click again to remove',
+      'project.githubOnly': 'GitHub only',
+      'project.host.win32': 'Local Windows',
+      'project.host.darwin': 'Local macOS',
+      'project.host.linux': 'Local Linux',
+      'project.connection.connected': 'Connected',
+      'project.connection.loading': 'Connecting…',
+      'project.connection.error': 'Disconnected',
+      'project.selectAll': 'Select all',
+      'project.noneSelected': 'No projects selected',
+      'project.retry': 'Retry',
+      'connection.github': 'GitHub',
+      'connection.connected': 'Connected',
+      'connection.error': 'Disconnected',
+      'connection.checking': 'Checking…',
+      'connection.failed': '{count} sources disconnected',
+      'connection.projects': '{count} projects',
+      'watch.tab.issues': 'Issues',
+      'watch.tab.prs': 'PRs',
+      'watch.tab.projects': 'Projects',
+      'watch.filters': 'Filters',
+      'watch.filters.active': '{count} active',
+      'watch.filters.issuesTitle': 'Issue filters',
+      'watch.filters.prsTitle': 'PR filters',
+      'watch.query.placeholder': 'Search title, #number, or is:issue is:open…',
+      'watch.query.label': 'Query',
+      'watch.refresh': 'Refresh',
+      'watch.refreshing': 'Refreshing…',
+      'watch.loading': 'Loading watched projects…',
+      'watch.failed': '{failed} of {total} projects failed to load',
+      'watch.failedRetry': 'Retry failed projects',
+      'watch.offline': 'Cannot read watch data.',
+      'watch.offlineBody': 'Check that the plugin is enabled, then retry.',
+      'watch.empty.issues': 'No matching issues',
+      'watch.empty.prs': 'No matching pull requests',
+      'watch.empty.projects': 'No watched projects yet',
+      'watch.empty.body': 'Adjust the filters, or add a GitHub repository.',
+      'watch.empty.projectsBody': 'Watch a repository to aggregate issues, PRs, and running DSH tasks.',
+      'watch.column.id': 'ID',
+      'watch.column.title': 'Title',
+      'watch.column.issue': 'Issue',
+      'watch.column.pr': 'PR',
+      'watch.column.task': 'Task',
+      'watch.column.source': 'Source',
+      'watch.column.updated': 'Updated',
+      'watch.column.actions': 'Actions',
+      'watch.column.reviewers': 'REVIEWERS',
+      'watch.column.checks': 'CHECKS',
+      'watch.column.merge': 'MERGE',
+      'watch.column.start': 'Start',
+      'watch.column.project': 'Project',
+      'watch.column.issueCount': 'Issues',
+      'watch.column.prCount': 'PRs',
+      'watch.column.running': 'Running tasks',
+      'watch.column.connection': 'Connection',
+      'watch.column.autoClaim': 'Auto-claim',
+      'watch.issue.context': '{repo} · {author}',
+      'watch.issue.open': 'Open',
+      'watch.issue.closed': 'Closed',
+      'watch.pr.none': 'No PR',
+      'watch.pr.open': 'Open',
+      'watch.pr.merged': 'Merged',
+      'watch.pr.closed': 'Closed',
+      'watch.pr.draft': 'Draft',
+      'watch.pr.linkedIssue': 'Issue #{number}',
+      'watch.checks.success': 'Passed',
+      'watch.checks.failure': 'Failed',
+      'watch.checks.pending': 'Pending',
+      'watch.checks.none': 'No checks',
+      'watch.checks.summary': '{passing}/{total} passed',
+      'watch.merge.ready': 'Ready',
+      'watch.merge.conflict': 'Conflicts',
+      'watch.merge.blocked': 'Blocked',
+      'watch.merge.draft': 'Draft',
+      'watch.merge.behind': 'Behind',
+      'watch.merge.checks': 'Checks failing',
+      'watch.merge.unknown': 'Unknown',
+      'watch.review.approved': 'Approved',
+      'watch.review.changes_requested': 'Changes requested',
+      'watch.review.pending': 'Pending',
+      'watch.review.commented': 'Commented',
+      'watch.review.dismissed': 'Dismissed',
+      'watch.review.none': 'No reviewers',
+      'watch.reviewer.more': '+{count}',
+      'watch.reviewer.aria': '{login}: {state}',
+      'watch.start.action': 'Start',
+      'watch.start.menu': 'Start menu',
+      'watch.start.work': 'Start task',
+      'watch.start.review': 'Review PR',
+      'watch.start.fix': 'Continue PR',
+      'watch.start.created': 'Session created',
+      'watch.start.reused': 'Reused the live session',
+      'watch.start.failed': 'Could not create a task',
+      'watch.start.pathMissing': 'The local checkout is missing, so auto-claim cannot start.',
+      'watch.start.openSession': 'Open session',
+      'watch.task.none': '—',
+      'watch.task.open': 'Open task session {session}',
+      'watch.source.session': 'Session',
+      'watch.source.github': 'GitHub #{number}',
+      'watch.project.running': '{count} running',
+      'watch.project.failed': 'Load failed: {code}',
+      'watch.project.lastUpdated': 'Updated {time}',
+      'watch.project.issues': '{open}/{total} open',
+      'watch.project.prs': '{open}/{total} open',
+      'watch.autoClaim.on': 'On',
+      'watch.autoClaim.off': 'Off',
+      'watch.autoClaim.toggle': 'Toggle auto-claim for {repo}',
+      'watch.audit.title': 'Claim audit',
+      'watch.audit.empty': 'No claims yet.',
+      'watch.audit.trigger.auto': 'Auto',
+      'watch.audit.trigger.manual': 'Manual',
+      'watch.audit.row': '{repo} #{number} · {session}',
+      'watch.audit.aria': '{repo} #{number}, {trigger}, session {session}',
+      'watch.filter.state': 'State',
+      'watch.filter.state.open': 'Open',
+      'watch.filter.state.closed': 'Closed',
+      'watch.filter.state.any': 'Any',
+      'watch.filter.preset': 'Preset',
+      'watch.filter.preset.open': 'Open',
+      'watch.filter.preset.assigned': 'Assigned to me',
+      'watch.filter.status': 'Status',
+      'watch.filter.status.open': 'Open',
+      'watch.filter.status.merged': 'Merged',
+      'watch.filter.status.closed': 'Closed',
+      'watch.filter.status.all': 'All',
+      'watch.filter.show': 'Show',
+      'watch.filter.show.everyone': 'Everyone',
+      'watch.filter.show.review': 'Review requested',
+      'watch.filter.show.authored': 'Authored by me',
+      'watch.filter.draftOnly': 'Draft only',
+      'watch.filter.author': 'Author',
+      'watch.filter.label': 'Label',
+      'watch.filter.assignee': 'Assignee',
+      'watch.filter.review': 'Review from',
+      'watch.filter.any': 'Any',
+      'watch.filter.clear': 'Clear',
+      'watch.filter.close': 'Done',
+      'watch.filter.aria': 'Filter conditions',
+      'watch.add.added': 'Added {repo}',
+      'watch.add.removed': 'Removed {repo}',
+      'watch.add.updated': 'Updated',
+      'watch.add.failed': 'Action failed',
+      'watch.add.invalidRepo': 'Enter a repository as owner/name.',
+      'watch.add.pathMissing': 'The local path must be an existing directory.',
+      'watch.add.duplicate': 'That repository is already watched.',
+      'watch.add.tooMany': 'The watched repository limit is reached.',
+      'watch.add.persistFailed': 'Could not save the watch configuration.',
+      'watch.failure.gh-not-found': 'gh CLI not found',
+      'watch.failure.gh-auth': 'gh is not signed in',
+      'watch.failure.repo-not-found': 'Repository missing or inaccessible',
+      'watch.failure.rate-limited': 'GitHub rate limit',
+      'watch.failure.timeout': 'Request timed out',
+      'watch.failure.gh-failed': 'GitHub request failed',
+      'board.list.aria': 'Task list',
+      'board.sourceAria': 'Source: {source}',
+      'board.listEmpty': 'No matching sessions',
+      'board.listEmptyBody': 'Adjust the search or the project selection.',
     };
 
     function translate(dictionary, key, params) {
@@ -478,6 +840,390 @@ window.__ModuleLoader__.load({
       return { columns, counts, total: list.length, visible: visible.length };
     }
 
+    const ISSUE_FILTER_DEFAULTS = Object.freeze({ state: 'open', preset: 'none', author: '', label: '', assignee: '' });
+    const PR_FILTER_DEFAULTS = Object.freeze({
+      status: 'open', show: 'everyone', draftOnly: false, author: '', label: '', review: '', assignee: '',
+    });
+    const WATCH_ACTIVE_STATES = ['running', 'background'];
+
+    function tokenizeQuery(text) {
+      const input = typeof text === 'string' ? text : '';
+      const tokens = [];
+      let current = '';
+      let quote = null;
+      for (let index = 0; index < input.length; index += 1) {
+        const char = input[index];
+        if (quote !== null) {
+          if (char === quote) quote = null;
+          else current += char;
+          continue;
+        }
+        if (char === '"' || char === "'") { quote = char; continue; }
+        if (/\s/.test(char)) {
+          if (current.length > 0) { tokens.push(current); current = ''; }
+          continue;
+        }
+        current += char;
+      }
+      if (current.length > 0) tokens.push(current);
+      return tokens;
+    }
+
+    function viewerLogin(viewer) {
+      if (typeof viewer === 'string') return viewer.toLowerCase();
+      if (viewer !== null && typeof viewer === 'object' && typeof viewer.login === 'string') return viewer.login.toLowerCase();
+      return '';
+    }
+
+    function resolveQueryLogin(value, viewer) {
+      const raw = String(value ?? '').trim();
+      if (raw.length === 0) return '';
+      if (raw.toLowerCase() === '@me') return viewerLogin(viewer);
+      return raw.toLowerCase();
+    }
+
+    function parseWatchQuery(text, viewer) {
+      const parsed = {
+        raw: typeof text === 'string' ? text : '',
+        type: null, state: null, draft: null,
+        author: [], label: [], assignee: [], review: [], text: [],
+      };
+      for (const token of tokenizeQuery(parsed.raw)) {
+        const lower = token.toLowerCase();
+        if (lower === 'is:issue') { parsed.type = 'issue'; continue; }
+        if (lower === 'is:pr') { parsed.type = 'pr'; continue; }
+        if (lower === 'is:open') { parsed.state = 'open'; continue; }
+        if (lower === 'is:closed') { parsed.state = 'closed'; continue; }
+        if (lower === 'is:merged') { parsed.state = 'merged'; parsed.type = parsed.type ?? 'pr'; continue; }
+        if (lower === 'is:draft') { parsed.draft = true; parsed.type = parsed.type ?? 'pr'; continue; }
+        const separator = token.indexOf(':');
+        if (separator > 0) {
+          const key = lower.slice(0, separator);
+          const value = token.slice(separator + 1);
+          if (key === 'author' || key === 'label' || key === 'assignee' || key === 'review') {
+            const resolved = key === 'label'
+              ? value.trim().toLowerCase()
+              : resolveQueryLogin(value, viewer);
+            if (resolved.length > 0) {
+              parsed[key].push(resolved);
+              if (key === 'review') parsed.type = parsed.type ?? 'pr';
+            }
+            continue;
+          }
+        }
+        if (token.length > 0) parsed.text.push(lower);
+      }
+      return parsed;
+    }
+
+    function watchHaystack(item) {
+      return [
+        item.title, `#${item.number}`, String(item.number), item.author, item.repoId,
+        ...(Array.isArray(item.labels) ? item.labels : []),
+        ...(Array.isArray(item.assignees) ? item.assignees : []),
+      ].filter((value) => typeof value === 'string' && value.length > 0).join('\n').toLowerCase();
+    }
+
+    function watchListMatches(values, wanted) {
+      if (wanted.length === 0) return true;
+      const list = Array.isArray(values) ? values.map((value) => String(value).toLowerCase()) : [];
+      return wanted.every((value) => list.includes(value));
+    }
+
+    function watchTextMatches(item, parsed) {
+      if (parsed.text.length === 0) return true;
+      const hay = watchHaystack(item);
+      return parsed.text.every((needle) => hay.includes(needle));
+    }
+
+    function matchesIssueQuery(issue, parsed) {
+      if (parsed.type === 'pr') return false;
+      if (parsed.state !== null && issue.state !== parsed.state) return false;
+      if (parsed.draft === true) return false;
+      if (!watchListMatches([issue.author], parsed.author)) return false;
+      if (!watchListMatches(issue.labels, parsed.label)) return false;
+      if (!watchListMatches(issue.assignees, parsed.assignee)) return false;
+      if (parsed.review.length > 0) return false;
+      return watchTextMatches(issue, parsed);
+    }
+
+    function matchesPrQuery(pr, parsed) {
+      if (parsed.type === 'issue') return false;
+      if (parsed.state !== null && pr.state !== parsed.state) return false;
+      if (parsed.draft === true && pr.isDraft !== true) return false;
+      if (!watchListMatches([pr.author], parsed.author)) return false;
+      if (!watchListMatches(pr.labels, parsed.label)) return false;
+      if (!watchListMatches(pr.assignees, parsed.assignee)) return false;
+      if (parsed.review.length > 0) {
+        const reviewers = Array.isArray(pr.reviewers) ? pr.reviewers.map((entry) => String(entry.login).toLowerCase()) : [];
+        if (!parsed.review.every((who) => reviewers.includes(who))) return false;
+      }
+      return watchTextMatches(pr, parsed);
+    }
+
+    function watchIncludes(value, needle) {
+      const wanted = String(needle ?? '').trim().toLowerCase();
+      if (wanted.length === 0) return true;
+      return String(value ?? '').toLowerCase().includes(wanted);
+    }
+
+    function watchAnyIncludes(values, needle) {
+      const wanted = String(needle ?? '').trim().toLowerCase();
+      if (wanted.length === 0) return true;
+      return (Array.isArray(values) ? values : []).some((value) => String(value).toLowerCase().includes(wanted));
+    }
+
+    function filterWatchIssues(issues, options = {}) {
+      const list = Array.isArray(issues) ? issues : [];
+      const filters = { ...ISSUE_FILTER_DEFAULTS, ...(options.filters ?? {}) };
+      const parsed = options.parsed ?? parseWatchQuery(options.query ?? '', options.viewer);
+      const viewer = viewerLogin(options.viewer);
+      return list.filter((issue) => {
+        if (filters.state === 'open' && issue.state !== 'open') return false;
+        if (filters.state === 'closed' && issue.state !== 'closed') return false;
+        if (filters.preset === 'open' && issue.state !== 'open') return false;
+        if (filters.preset === 'assigned') {
+          if (viewer.length === 0 || issue.state !== 'open') return false;
+          if (!watchListMatches(issue.assignees, [viewer])) return false;
+        }
+        if (!watchIncludes(issue.author, filters.author)) return false;
+        if (!watchAnyIncludes(issue.labels, filters.label)) return false;
+        if (!watchAnyIncludes(issue.assignees, filters.assignee)) return false;
+        return matchesIssueQuery(issue, parsed);
+      });
+    }
+
+    function filterWatchPrs(prs, options = {}) {
+      const list = Array.isArray(prs) ? prs : [];
+      const filters = { ...PR_FILTER_DEFAULTS, ...(options.filters ?? {}) };
+      const parsed = options.parsed ?? parseWatchQuery(options.query ?? '', options.viewer);
+      const viewer = viewerLogin(options.viewer);
+      return list.filter((pr) => {
+        if (filters.status !== 'all' && pr.state !== filters.status) return false;
+        if (filters.draftOnly === true && pr.isDraft !== true) return false;
+        if (filters.show === 'review-requested') {
+          if (viewer.length === 0) return false;
+          const reviewers = Array.isArray(pr.reviewers) ? pr.reviewers : [];
+          if (!reviewers.some((entry) => String(entry.login).toLowerCase() === viewer && entry.state === 'pending')) return false;
+        }
+        if (filters.show === 'authored') {
+          if (viewer.length === 0 || String(pr.author).toLowerCase() !== viewer) return false;
+        }
+        if (!watchIncludes(pr.author, filters.author)) return false;
+        if (!watchAnyIncludes(pr.labels, filters.label)) return false;
+        if (String(filters.review ?? '').trim().length > 0) {
+          const wanted = filters.review.toLowerCase();
+          const reviewers = Array.isArray(pr.reviewers) ? pr.reviewers : [];
+          if (!reviewers.some((entry) => String(entry.login).toLowerCase().includes(wanted))) return false;
+        }
+        if (!watchAnyIncludes(pr.assignees, filters.assignee)) return false;
+        return matchesPrQuery(pr, parsed);
+      });
+    }
+
+    function queryTabFor(text) {
+      let type = null;
+      for (const token of tokenizeQuery(text)) {
+        const lower = token.toLowerCase();
+        if (lower === 'is:issue') type = 'issues';
+        else if (lower === 'is:pr' || lower === 'is:merged' || lower === 'is:draft' || lower.startsWith('review:')) type = 'prs';
+      }
+      return type;
+    }
+
+    function activeFilterCount(filters, defaults) {
+      let count = 0;
+      for (const [key, value] of Object.entries(filters ?? {})) {
+        const fallback = defaults[key];
+        if (value !== fallback && !(typeof value === 'string' && value.trim().length === 0 && String(fallback ?? '').length === 0)) count += 1;
+      }
+      return count;
+    }
+
+    function latestClaims(claims) {
+      const map = new Map();
+      for (const claim of Array.isArray(claims) ? claims : []) {
+        const key = `${claim.repoId}|${claim.kind}|${claim.number}`;
+        if (!map.has(key)) map.set(key, claim);
+      }
+      return map;
+    }
+
+    function claimForTarget(claims, repoId, kind, number) {
+      return latestClaims(claims).get(`${repoId}|${kind}|${number}`) ?? null;
+    }
+
+    function claimForSession(claims, sessionId) {
+      return (Array.isArray(claims) ? claims : []).find((claim) => claim.sessionId === sessionId) ?? null;
+    }
+
+    function taskForSession(tasks, sessionId) {
+      return (Array.isArray(tasks) ? tasks : []).find((task) => task.sessionId === sessionId) ?? null;
+    }
+
+    function linkedPrForIssue(issue, prs) {
+      const candidates = (Array.isArray(prs) ? prs : []).filter((pr) => pr.repoId === issue.repoId
+        && Array.isArray(pr.linkedIssues) && pr.linkedIssues.includes(issue.number));
+      if (candidates.length === 0) return null;
+      const rank = (pr) => pr.state === 'merged' ? 0 : pr.state === 'open' ? 1 : 2;
+      return candidates.slice().sort((left, right) => rank(left) - rank(right)
+        || (right.updatedAt ?? 0) - (left.updatedAt ?? 0))[0];
+    }
+
+    function linkedIssueForPr(pr, issues) {
+      const wanted = Array.isArray(pr.linkedIssues) ? pr.linkedIssues : [];
+      const candidates = (Array.isArray(issues) ? issues : []).filter((issue) => issue.repoId === pr.repoId
+        && wanted.includes(issue.number));
+      if (candidates.length === 0) return null;
+      const rank = (issue) => issue.state === 'open' ? 0 : 1;
+      return candidates.slice().sort((left, right) => rank(left) - rank(right)
+        || (right.updatedAt ?? 0) - (left.updatedAt ?? 0))[0];
+    }
+
+    function taskStateValue(task) {
+      return task === null || task === undefined ? null : stateKey(task.state);
+    }
+
+    function prChainState(pr) {
+      if (pr === null || pr === undefined) return null;
+      return {
+        number: pr.number,
+        state: pr.state,
+        isDraft: pr.isDraft === true,
+        checks: pr.checks ?? { status: 'none', total: 0, passing: 0, failing: 0, pending: 0 },
+        merge: pr.merge ?? { state: 'unknown' },
+      };
+    }
+
+    function issueChain(issue, prs, claims, tasks) {
+      const linkedPr = linkedPrForIssue(issue, prs);
+      const claim = claimForTarget(claims, issue.repoId, 'issue', issue.number);
+      const task = claim === null ? null : taskForSession(tasks, claim.sessionId);
+      return {
+        issue: issue.state,
+        pr: prChainState(linkedPr),
+        task,
+        state: task === null ? null : taskStateValue(task),
+      };
+    }
+
+    function prChain(pr, issues, claims, tasks) {
+      const linkedIssue = linkedIssueForPr(pr, issues);
+      const claim = claimForTarget(claims, pr.repoId, 'pr', pr.number);
+      const task = claim === null ? null : taskForSession(tasks, claim.sessionId);
+      return {
+        pr: prChainState(pr),
+        issue: linkedIssue,
+        task,
+        state: task === null ? null : taskStateValue(task),
+      };
+    }
+
+    function projectRunningCount(repoId, claims, tasks) {
+      const seen = new Set();
+      let running = 0;
+      for (const claim of Array.isArray(claims) ? claims : []) {
+        if (claim.repoId !== repoId) continue;
+        const key = `${claim.kind}|${claim.number}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const state = taskStateValue(taskForSession(tasks, claim.sessionId));
+        if (state !== null && WATCH_ACTIVE_STATES.includes(state)) running += 1;
+      }
+      return running;
+    }
+
+    function projectRows(repos, claims, tasks) {
+      return (Array.isArray(repos) ? repos : []).map((repo) => ({
+        repo,
+        running: projectRunningCount(repo.id, claims, tasks),
+        issuesOpen: repo.counts?.openIssues ?? 0,
+        issuesTotal: repo.counts?.issues ?? 0,
+        prsOpen: repo.counts?.openPrs ?? 0,
+        prsTotal: repo.counts?.prs ?? 0,
+      }));
+    }
+
+    function normalizePath(path) {
+      return String(path ?? '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+    }
+
+    function taskInProject(task, repo) {
+      if (repo === null || repo === undefined) return false;
+      if (typeof task.projectPath === 'string' && task.projectPath.length > 0 && repo.path) {
+        const taskPath = normalizePath(task.projectPath);
+        const repoPath = normalizePath(repo.path);
+        if (taskPath === repoPath || taskPath.startsWith(`${repoPath}/`)) return true;
+      }
+      return false;
+    }
+
+    function visibleBoardTasks(tasks, selectedIds, repos, claims) {
+      const list = Array.isArray(tasks) ? tasks : [];
+      const repoList = Array.isArray(repos) ? repos : [];
+      if (selectedIds === null || selectedIds === undefined) return list;
+      if (repoList.length === 0) return list;
+      const selected = new Set(selectedIds);
+      return list.filter((task) => {
+        const claim = claimForSession(claims, task.sessionId);
+        if (claim !== null && selected.has(claim.repoId)) return true;
+        return repoList.some((repo) => selected.has(repo.id) && taskInProject(task, repo));
+      });
+    }
+
+    function boardSource(task, claims) {
+      const claim = claimForSession(claims, task.sessionId);
+      return claim === null
+        ? { kind: 'session' }
+        : { kind: 'github', number: claim.number, target: claim.kind, repoId: claim.repoId };
+    }
+
+    function boardRows(tasks, claims, selectedIds, repos, query) {
+      const visible = filterTasks(visibleBoardTasks(tasks, selectedIds, repos, claims), query);
+      return visible.slice().sort((left, right) => (right.lastActiveAt ?? 0) - (left.lastActiveAt ?? 0))
+        .map((task) => ({
+          task,
+          state: stateKey(task.state),
+          source: boardSource(task, claims),
+          summary: task.semanticSummary?.headline || task.deterministicSummary || '',
+        }));
+    }
+
+    function visibleRepos(repos, selectedIds) {
+      const list = Array.isArray(repos) ? repos : [];
+      if (selectedIds === null || selectedIds === undefined) return list;
+      const selected = new Set(selectedIds);
+      return list.filter((repo) => selected.has(repo.id));
+    }
+
+    function repoMatchesSearch(repo, term) {
+      const needle = String(term ?? '').trim().toLowerCase();
+      if (needle.length === 0) return true;
+      return [repo.id, repo.name, repo.path].some((value) => String(value ?? '').toLowerCase().includes(needle));
+    }
+
+    function selectionLabel(selectedIds, repos, t) {
+      const list = Array.isArray(repos) ? repos : [];
+      if (selectedIds === null || selectedIds === undefined) return t('project.all');
+      if (selectedIds.size === list.length && list.length > 0) return t('project.all');
+      return t('project.selectedCount', { count: selectedIds.size });
+    }
+
+    function toggleRepoSelection(selectedIds, repos, repoId) {
+      const list = Array.isArray(repos) ? repos : [];
+      if (selectedIds === null || selectedIds === undefined) {
+        return new Set(list.filter((repo) => repo.id !== repoId).map((repo) => repo.id));
+      }
+      const next = new Set(selectedIds);
+      if (next.has(repoId)) next.delete(repoId);
+      else next.add(repoId);
+      return next;
+    }
+
+    function connectionTone(status) {
+      return status === 'connected' ? 'ok' : status === 'error' ? 'error' : status === 'loading' || status === 'checking' ? 'busy' : 'muted';
+    }
+
     function mergeTask(current, patch) {
       if (current === null || typeof current !== 'object') return null;
       if (patch === null || typeof patch !== 'object') return current;
@@ -613,6 +1359,33 @@ window.__ModuleLoader__.load({
             body: JSON.stringify({ sessionId }),
           });
         },
+        async watch() {
+          const value = await request(WATCH_ROUTE, { headers: { accept: 'application/json' } });
+          if (value.ok !== true || !Array.isArray(value.repos)) throw new Error('invalid watch state');
+          return value;
+        },
+        async requestWatchRefresh(repoId) {
+          const body = typeof repoId === 'string' && repoId.length > 0 ? { repoId } : {};
+          return request(WATCH_REFRESH_ROUTE, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify(body),
+          });
+        },
+        async updateWatchRepo(payload) {
+          return request(WATCH_REPOS_ROUTE, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify(payload),
+          });
+        },
+        async startWatchTask(payload) {
+          return request(WATCH_START_ROUTE, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify(payload),
+          }, 20000);
+        },
       };
     }
 
@@ -634,6 +1407,18 @@ window.__ModuleLoader__.load({
         case 'check': return el('svg', common, el('path', { d: 'm5 12 4.5 4.5L19 7' }));
         case 'spinner': return el('svg', { ...common, className: 'tb-spin' }, el('circle', { cx: 12, cy: 12, r: 8, opacity: 0.25 }), el('path', { d: 'M20 12a8 8 0 0 0-8-8' }));
         case 'columns': return el('svg', common, el('rect', { x: 3, y: 4, width: 18, height: 16, rx: 2 }), el('path', { d: 'M9 4v16M15 4v16' }));
+        case 'list': return el('svg', common, el('path', { d: 'M8 6h12M8 12h12M8 18h12' }), el('path', { d: 'M4 6h.01M4 12h.01M4 18h.01' }));
+        case 'repo': return el('svg', common, el('path', { d: 'M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z' }), el('path', { d: 'M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5A2.5 2.5 0 0 1 4 20.5Z' }));
+        case 'issue': return el('svg', common, el('circle', { cx: 12, cy: 12, r: 8 }), el('circle', { cx: 12, cy: 12, r: 2.4, fill: 'currentColor', stroke: 'none' }));
+        case 'pr': return el('svg', common, el('circle', { cx: 6.5, cy: 6, r: 2.2 }), el('circle', { cx: 6.5, cy: 18, r: 2.2 }), el('circle', { cx: 17.5, cy: 18, r: 2.2 }), el('path', { d: 'M6.5 8.2v7.6M17.5 15.8V9a2 2 0 0 0-2-2h-4' }), el('path', { d: 'm13.5 4-2 3 2 3' }));
+        case 'filter': return el('svg', common, el('path', { d: 'M3 5h18l-7 8v6l-4 2v-8L3 5Z' }));
+        case 'plus': return el('svg', common, el('path', { d: 'M12 5v14M5 12h14' }));
+        case 'chevronDown': return el('svg', common, el('path', { d: 'm6 9 6 6 6-6' }));
+        case 'external': return el('svg', common, el('path', { d: 'M14 4h6v6' }), el('path', { d: 'M20 4 11 13' }), el('path', { d: 'M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4' }));
+        case 'start': return el('svg', common, el('path', { d: 'M8 5.5v13l11-6.5-11-6.5Z' }));
+        case 'merge': return el('svg', common, el('circle', { cx: 7, cy: 6, r: 2.2 }), el('circle', { cx: 7, cy: 18, r: 2.2 }), el('circle', { cx: 17, cy: 12, r: 2.2 }), el('path', { d: 'M7 8.2v7.6M9.2 18H11a4 4 0 0 0 4-4v-.2' }));
+        case 'warning': return el('svg', common, el('circle', { cx: 12, cy: 12, r: 8 }), el('path', { d: 'M12 7.5v5M12 16h.01' }));
+        case 'more': return el('svg', common, el('circle', { cx: 5, cy: 12, r: 1, fill: 'currentColor', stroke: 'none' }), el('circle', { cx: 12, cy: 12, r: 1, fill: 'currentColor', stroke: 'none' }), el('circle', { cx: 19, cy: 12, r: 1, fill: 'currentColor', stroke: 'none' }));
         default: return el('svg', common);
       }
     }
@@ -885,6 +1670,474 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function reviewInitials(login) {
+      return Array.from(String(login ?? '')).slice(0, 2).join('').toUpperCase() || '?';
+    }
+
+    function failureLabel(code, t) {
+      const key = 'watch.failure.' + (typeof code === 'string' && code.length > 0 ? code : 'gh-failed');
+      const value = t(key);
+      return value === key ? key.slice('watch.failure.'.length) : value;
+    }
+
+    function hostLabel(platform, t) {
+      const known = platform === 'darwin' || platform === 'linux' ? platform : 'win32';
+      return t('project.host.' + known);
+    }
+
+    function Chip({ tone = 'muted', icon = null, label, title, data = null }) {
+      return el('span', {
+        className: 'tb-chip', 'data-tone': tone, title, ...(data ?? {}),
+      }, icon, el('span', { className: 'tb-chipLabel' }, label));
+    }
+
+    function IssueStateChip({ state, t }) {
+      return Chip({
+        tone: state === 'open' ? 'ok' : 'muted',
+        icon: el(Glyph, { name: 'issue', size: 11 }),
+        label: t('watch.issue.' + (state === 'closed' ? 'closed' : 'open')),
+        data: { 'data-issue-state': state },
+      });
+    }
+
+    function PrStateChip({ pr, t }) {
+      if (pr === null || pr === undefined) {
+        return el('span', { className: 'tb-muted' }, t('watch.pr.none'));
+      }
+      const value = pr.isDraft === true ? 'draft' : pr.state;
+      const tones = { open: 'ok', merged: 'accent', closed: 'muted', draft: 'warn' };
+      return Chip({
+        tone: tones[value] ?? 'muted',
+        icon: el(Glyph, { name: pr.state === 'merged' ? 'merge' : 'pr', size: 11 }),
+        label: t('watch.pr.' + value),
+        data: { 'data-pr-state': value },
+      });
+    }
+
+    function ChecksChip({ checks, t }) {
+      const value = checks?.status ?? 'none';
+      const tones = { success: 'ok', failure: 'error', pending: 'busy', none: 'muted' };
+      const label = t('watch.checks.' + value);
+      const title = (checks?.total ?? 0) > 0
+        ? `${label} · ${t('watch.checks.summary', { passing: checks.passing, total: checks.total })}`
+        : label;
+      return Chip({
+        tone: tones[value] ?? 'muted',
+        icon: value === 'pending' ? el(Glyph, { name: 'spinner', size: 11 }) : el(Glyph, { name: value === 'failure' ? 'alert' : 'check', size: 11 }),
+        label,
+        title,
+        data: { 'data-checks': value },
+      });
+    }
+
+    function MergeChip({ merge, t }) {
+      const value = merge?.state ?? 'unknown';
+      const tones = { ready: 'ok', conflict: 'error', blocked: 'error', draft: 'muted', behind: 'warn', checks: 'warn', unknown: 'muted' };
+      return Chip({
+        tone: tones[value] ?? 'muted',
+        icon: el(Glyph, { name: 'merge', size: 11 }),
+        label: t('watch.merge.' + value),
+        data: { 'data-merge': value },
+      });
+    }
+
+    function Reviewers({ reviewers, t }) {
+      const list = Array.isArray(reviewers) ? reviewers : [];
+      if (list.length === 0) return el('span', { className: 'tb-muted' }, t('watch.review.none'));
+      const visible = list.slice(0, 3);
+      return el('span', { className: 'tb-reviewers' },
+        visible.map((reviewer) => el('span', {
+          key: reviewer.login,
+          className: 'tb-reviewer',
+          'data-state': reviewer.state,
+          title: t('watch.reviewer.aria', {
+            login: reviewer.login,
+            state: t('watch.review.' + reviewer.state),
+          }),
+        }, reviewInitials(reviewer.login))),
+        list.length > visible.length
+          ? el('span', { key: 'more', className: 'tb-reviewer tb-reviewerMore' }, t('watch.reviewer.more', { count: list.length - visible.length }))
+          : null);
+    }
+
+    function TaskStateChip({ task, t, onOpen }) {
+      const state = taskStateValue(task);
+      if (state === null) return el('span', { className: 'tb-muted' }, t('watch.task.none'));
+      const content = [
+        el(StateIcon, { key: 'glyph', state, size: 12 }),
+        el('span', { key: 'label' }, t('state.' + state)),
+      ];
+      if (typeof onOpen === 'function') {
+        return el('button', {
+          type: 'button', className: 'tb-taskChip', 'data-state': state,
+          title: t('watch.task.open', { session: task.sessionId }),
+          onClick: onOpen,
+        }, content);
+      }
+      return el('span', { className: 'tb-taskChip', 'data-state': state }, content);
+    }
+
+    function SourceBadge({ source, t }) {
+      const github = source !== null && source !== undefined && source.kind === 'github';
+      const label = github ? t('watch.source.github', { number: source.number }) : t('watch.source.session');
+      return el('span', {
+        className: 'tb-source', 'data-kind': github ? 'github' : 'session',
+        'aria-label': t('board.sourceAria', { source: label }),
+      },
+        el(Glyph, { name: github ? (source.target === 'pr' ? 'pr' : 'issue') : 'columns', size: 11 }),
+        el('span', null, label),
+      );
+    }
+
+    function SkeletonRows({ columns, rows = 5, t, loadingLabel }) {
+      return el('div', { className: 'tb-table tb-skeletonTable', role: 'status', 'aria-label': loadingLabel ?? t('watch.loading') },
+        el('div', { className: 'tb-thead', role: 'row' },
+          columns.map((column) => el('span', { key: column, className: 'tb-th', role: 'columnheader' }, column))),
+        Array.from({ length: rows }, (_value, index) => el('div', { key: index, className: 'tb-trow tb-skeletonRow', role: 'row' },
+          columns.map((column, cell) => el('span', { key: column, className: 'tb-td', role: 'cell' },
+            el('span', { className: 'tb-skel', 'data-width': cell === 1 ? 'wide' : 'short' }))))),
+      );
+    }
+
+    function ProjectPicker({ t, repos, selectedIds, platform, onToggle, onToggleAll, onAdd }) {
+      const [open, setOpen] = useState(false);
+      const [search, setSearch] = useState('');
+      const list = (Array.isArray(repos) ? repos : []).filter((repo) => repoMatchesSearch(repo, search));
+      const all = selectedIds === null || selectedIds === undefined
+        || (repos.length > 0 && selectedIds.size === repos.length);
+      const selectedCount = selectedIds === null || selectedIds === undefined ? repos.length : selectedIds.size;
+      return el('div', { className: 'tb-picker' },
+        el('button', {
+          type: 'button', className: 'tb-pickerButton', 'aria-haspopup': 'dialog',
+          'aria-expanded': open, onClick: () => setOpen(!open),
+        },
+          el(Glyph, { name: 'repo', size: 13 }),
+          el('span', { className: 'tb-pickerButtonLabel' }, selectionLabel(selectedIds, repos, t)),
+          el(Glyph, { name: 'chevronDown', size: 12, className: 'tb-chevron' })),
+        open ? el('div', null,
+          el('div', { className: 'tb-scrim', onClick: () => setOpen(false), 'aria-hidden': true }),
+          el('div', { className: 'tb-popover tb-pickerPop', role: 'dialog', 'aria-label': t('project.all') },
+            el('div', { className: 'tb-popoverHead' },
+              el('label', { className: 'tb-popoverSearch' },
+                el(Glyph, { name: 'search', size: 13 }),
+                el('input', {
+                  type: 'search', value: search, placeholder: t('project.search'),
+                  'aria-label': t('project.search'),
+                  onChange: (event) => setSearch(event.target.value),
+                })),
+              el('button', {
+                type: 'button', className: 'tb-iconButton tb-popoverClose',
+                'aria-label': t('action.dismiss'), onClick: () => setOpen(false),
+              }, el(Glyph, { name: 'close', size: 12 }))),
+            el('button', {
+              type: 'button', className: 'tb-pickerRow tb-pickerAll', 'data-selected': all,
+              onClick: () => onToggleAll(),
+            },
+              el('span', { className: 'tb-check', 'data-checked': all, 'aria-hidden': true },
+                all ? el(Glyph, { name: 'check', size: 11 }) : null),
+              el('span', { className: 'tb-pickerName' }, t('project.all')),
+              el('span', { className: 'tb-pickerMeta' }, t('connection.projects', { count: selectedCount }))),
+            el('div', { className: 'tb-pickerList', role: 'listbox', 'aria-multiselectable': 'true' },
+              list.length === 0
+                ? el('p', { className: 'tb-pickerEmpty' }, t('project.empty'))
+                : list.map((repo) => {
+                  const checked = selectedIds === null || selectedIds === undefined || selectedIds.has(repo.id);
+                  const failed = repo.connection === 'error';
+                  const loading = repo.connection === 'loading' || repo.connection === 'idle';
+                  return el('button', {
+                    key: repo.id, type: 'button', className: 'tb-pickerRow', role: 'option',
+                    'aria-selected': checked, 'data-selected': checked, 'data-error': failed,
+                    onClick: () => onToggle(repo.id),
+                  },
+                    el('span', { className: 'tb-check', 'data-checked': checked, 'aria-hidden': true },
+                      checked ? el(Glyph, { name: 'check', size: 11 }) : null),
+                    el('span', { className: 'tb-pickerIcon', 'aria-hidden': true }, el(Glyph, { name: 'repo', size: 14 })),
+                    el('span', { className: 'tb-pickerText' },
+                      el('span', { className: 'tb-pickerName', title: repo.id }, repo.name),
+                      el('span', { className: 'tb-pickerPath', title: repo.path || '' },
+                        `${hostLabel(platform, t)} · ${repo.path || t('project.githubOnly')}`)),
+                    el('span', { className: 'tb-pickerStatus', 'data-tone': connectionTone(repo.connection) },
+                      loading ? el(Glyph, { name: 'spinner', size: 11 }) : el('span', { className: 'tb-statusDot', 'aria-hidden': true }),
+                      failed ? el('span', { className: 'tb-pickerError' }, failureLabel(repo.error, t)) : null));
+                })),
+            el('div', { className: 'tb-popoverFoot' },
+              el('button', { type: 'button', className: 'tb-button', onClick: onAdd },
+                el(Glyph, { name: 'plus', size: 12 }), t('project.add')))))
+          : null);
+    }
+
+    function FiltersPanel({ tab, filters, onChange, onClear, onClose, t }) {
+      const field = (label, child) => el('label', { className: 'tb-field' },
+        el('span', { className: 'tb-fieldLabel' }, label), child);
+      const searchInput = (key, label) => field(label,
+        el('input', {
+          type: 'search', value: filters[key] ?? '', placeholder: t('watch.filter.any'),
+          'aria-label': label,
+          onChange: (event) => onChange({ ...filters, [key]: event.target.value }),
+        }));
+      const select = (key, label, options) => field(label,
+        el('select', {
+          value: filters[key], 'aria-label': label,
+          onChange: (event) => onChange({ ...filters, [key]: event.target.value }),
+        }, options.map((option) => el('option', { key: option, value: option }, t('watch.filter.' + key + '.' + option)))));
+      return el('div', { className: 'tb-popover tb-filtersPop', role: 'dialog', 'aria-label': t('watch.filter.aria') },
+        el('div', { className: 'tb-popoverHead' },
+          el('h3', { className: 'tb-popoverTitle' }, t(tab === 'prs' ? 'watch.filters.prsTitle' : 'watch.filters.issuesTitle')),
+          el('button', {
+            type: 'button', className: 'tb-iconButton tb-popoverClose',
+            'aria-label': t('action.dismiss'), onClick: onClose,
+          }, el(Glyph, { name: 'close', size: 12 }))),
+        tab === 'prs' ? el('div', { className: 'tb-filterGrid' },
+          select('status', t('watch.filter.status'), ['open', 'merged', 'closed', 'all']),
+          select('show', t('watch.filter.show'), ['everyone', 'review', 'authored']),
+          field(t('watch.filter.draftOnly'),
+            el('button', {
+              type: 'button', className: 'tb-toggle', 'data-active': filters.draftOnly === true,
+              'aria-pressed': filters.draftOnly === true,
+              onClick: () => onChange({ ...filters, draftOnly: filters.draftOnly !== true }),
+            }, el('span', { className: 'tb-toggleTrack', 'aria-hidden': true }, el('span', { className: 'tb-toggleThumb' })),
+            t(filters.draftOnly === true ? 'watch.autoClaim.on' : 'watch.autoClaim.off'))),
+          searchInput('author', t('watch.filter.author')),
+          searchInput('label', t('watch.filter.label')),
+          searchInput('review', t('watch.filter.review')),
+          searchInput('assignee', t('watch.filter.assignee')))
+          : el('div', { className: 'tb-filterGrid' },
+            select('state', t('watch.filter.state'), ['open', 'closed', 'any']),
+            field(t('watch.filter.preset'),
+              el('div', { className: 'tb-segmented' },
+                el('button', {
+                  type: 'button', className: 'tb-segment', 'data-active': filters.preset === 'open',
+                  'aria-pressed': filters.preset === 'open',
+                  onClick: () => onChange({ ...filters, preset: filters.preset === 'open' ? 'none' : 'open' }),
+                }, t('watch.filter.preset.open')),
+                el('button', {
+                  type: 'button', className: 'tb-segment', 'data-active': filters.preset === 'assigned',
+                  'aria-pressed': filters.preset === 'assigned',
+                  onClick: () => onChange({ ...filters, preset: filters.preset === 'assigned' ? 'none' : 'assigned' }),
+                }, t('watch.filter.preset.assigned')))),
+            searchInput('author', t('watch.filter.author')),
+            searchInput('label', t('watch.filter.label')),
+            searchInput('assignee', t('watch.filter.assignee'))),
+        el('div', { className: 'tb-popoverFoot tb-popoverFootSpread' },
+          el('button', { type: 'button', className: 'tb-button', onClick: onClear }, t('watch.filter.clear')),
+          el('button', { type: 'button', className: 'tb-button tb-buttonPrimary', onClick: onClose }, t('watch.filter.close'))));
+    }
+
+    function AddRepoDialog({ t, onClose, onAdd }) {
+      const [repo, setRepo] = useState('');
+      const [path, setPath] = useState('');
+      const [autoClaim, setAutoClaim] = useState(false);
+      const [busy, setBusy] = useState(false);
+      const [error, setError] = useState('');
+      const messageFor = (code) => {
+        const key = code === 'invalid-repo' ? 'watch.add.invalidRepo'
+          : code === 'already-watched' ? 'watch.add.duplicate'
+            : code === 'too-many-repos' ? 'watch.add.tooMany'
+              : code === 'path-missing' ? 'watch.add.pathMissing'
+                : code === 'persist-failed' ? 'watch.add.persistFailed' : 'watch.add.failed';
+        return t(key);
+      };
+      const submit = async (event) => {
+        event.preventDefault();
+        const value = repo.trim();
+        if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value)) {
+          setError(t('watch.add.invalidRepo'));
+          return;
+        }
+        setBusy(true);
+        setError('');
+        const result = await onAdd({ repo: value, path: path.trim(), autoClaim });
+        if (result !== null && result !== undefined && result.ok === true) onClose();
+        else setError(messageFor(result?.error));
+        setBusy(false);
+      };
+      return el('div', null,
+        el('div', { className: 'tb-scrim', onClick: onClose, 'aria-hidden': true }),
+        el('form', { className: 'tb-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('project.addTitle'), onSubmit: submit },
+          el('h3', { className: 'tb-dialogTitle' }, t('project.addTitle')),
+          el('label', { className: 'tb-field' },
+            el('span', { className: 'tb-fieldLabel' }, t('project.repo')),
+            el('input', {
+              type: 'text', value: repo, placeholder: t('project.repoPlaceholder'), required: true,
+              onChange: (event) => setRepo(event.target.value),
+            })),
+          el('label', { className: 'tb-field' },
+            el('span', { className: 'tb-fieldLabel' }, t('project.path')),
+            el('input', {
+              type: 'text', value: path, placeholder: t('project.pathPlaceholder'),
+              onChange: (event) => setPath(event.target.value),
+            })),
+          el('p', { className: 'tb-dialogHint' }, t('project.pathHint')),
+          el('label', { className: 'tb-checkField' },
+            el('input', {
+              type: 'checkbox', checked: autoClaim,
+              onChange: (event) => setAutoClaim(event.target.checked),
+            }),
+            el('span', null, t('project.autoClaim'))),
+          error.length > 0 ? el('p', { className: 'tb-dialogError', role: 'alert' }, error) : null,
+          el('div', { className: 'tb-dialogActions' },
+            el('button', { type: 'button', className: 'tb-button', onClick: onClose }, t('project.cancel')),
+            el('button', { type: 'submit', className: 'tb-button tb-buttonPrimary', disabled: busy },
+              busy ? el(Glyph, { name: 'spinner', size: 12 }) : null, t('project.addAction')))));
+    }
+
+    function IssueRow({ issue, repo, chain, t, onStart, onOpenSession }) {
+      const title = issue.url
+        ? el('a', { className: 'tb-rowTitle', href: issue.url, target: '_blank', rel: 'noreferrer' }, issue.title)
+        : el('span', { className: 'tb-rowTitle' }, issue.title);
+      const context = [
+        t('watch.issue.context', { repo: repo.id, author: issue.author || t('meta.unknown') }),
+        ...(issue.labels ?? []).slice(0, 2),
+      ].join(' · ');
+      const live = chain.task !== null && chain.task !== undefined && chain.state !== 'ended';
+      return el('div', { className: 'tb-trow', role: 'row', 'data-kind': 'issue' },
+        el('span', { className: 'tb-td tb-colId', role: 'cell' }, `#${issue.number}`),
+        el('div', { className: 'tb-td tb-colTitle', role: 'cell' },
+          title,
+          el('span', { className: 'tb-rowContext', title: context }, context)),
+        el('span', { className: 'tb-td', role: 'cell' },
+          el(IssueStateChip, { state: issue.state, t })),
+        el('span', { className: 'tb-td tb-colChain', role: 'cell' },
+          el(PrStateChip, { pr: chain.pr, t }),
+          chain.pr !== null ? el(ChecksChip, { checks: chain.pr.checks, t }) : null),
+        el('span', { className: 'tb-td', role: 'cell' },
+          el(TaskStateChip, { task: chain.task, t, onOpen: live ? onOpenSession : undefined })),
+        el('span', { className: 'tb-td tb-colTime', role: 'cell', title: formatClock(issue.updatedAt) },
+          formatAge(issue.updatedAt, Date.now(), t)),
+        el('span', { className: 'tb-td tb-colAction', role: 'cell' },
+          live
+            ? el('button', { type: 'button', className: 'tb-button tb-buttonSmall', onClick: onOpenSession },
+              el(Glyph, { name: 'open', size: 12 }), t('action.openSession'))
+            : el('button', { type: 'button', className: 'tb-button tb-buttonSmall', onClick: onStart },
+              el(Glyph, { name: 'start', size: 12 }), t('watch.start.action'))),
+      );
+    }
+
+    function PrRow({ pr, repo, chain, t, menuOpen, onToggleMenu, onStart, onOpenSession }) {
+      const title = pr.url
+        ? el('a', { className: 'tb-rowTitle', href: pr.url, target: '_blank', rel: 'noreferrer' }, pr.title)
+        : el('span', { className: 'tb-rowTitle' }, pr.title);
+      const context = [
+        `${repo.id} · ${pr.author || t('meta.unknown')}`,
+        ...(pr.labels ?? []).slice(0, 2),
+      ].join(' · ');
+      const live = chain.task !== null && chain.task !== undefined && chain.state !== 'ended';
+      return el('div', { className: 'tb-trow', role: 'row', 'data-kind': 'pr' },
+        el('span', { className: 'tb-td tb-colId', role: 'cell' }, `#${pr.number}`),
+        el('div', { className: 'tb-td tb-colTitle', role: 'cell' },
+          title,
+          el('span', { className: 'tb-rowContext', title: context },
+            el(PrStateChip, { pr: pr, t }),
+            pr.isDraft ? el('span', { className: 'tb-inlineBadge' }, t('watch.pr.draft')) : null,
+            chain.issue !== null && chain.issue !== undefined
+              ? el('span', { className: 'tb-inlineBadge', 'data-tone': chain.issue.state === 'open' ? 'ok' : 'muted' },
+                t('watch.pr.linkedIssue', { number: chain.issue.number }))
+              : null,
+            el('span', { className: 'tb-rowContextText' }, context))),
+        el('span', { className: 'tb-td', role: 'cell' },
+          el(Reviewers, { reviewers: pr.reviewers, t })),
+        el('span', { className: 'tb-td', role: 'cell' },
+          el(ChecksChip, { checks: pr.checks, t })),
+        el('span', { className: 'tb-td', role: 'cell' },
+          el(MergeChip, { merge: pr.merge, t })),
+        el('span', { className: 'tb-td', role: 'cell' },
+          el(TaskStateChip, { task: chain.task, t, onOpen: live ? onOpenSession : undefined })),
+        el('span', { className: 'tb-td tb-colTime', role: 'cell', title: formatClock(pr.updatedAt) },
+          formatAge(pr.updatedAt, Date.now(), t)),
+        el('span', { className: 'tb-td tb-colAction', role: 'cell' },
+          el('div', { className: 'tb-startMenuWrap' },
+            el('button', {
+              type: 'button', className: 'tb-button tb-buttonSmall', 'aria-haspopup': 'menu',
+              'aria-expanded': menuOpen === true, onClick: onToggleMenu,
+            },
+              el(Glyph, { name: 'start', size: 12 }), t('watch.start.action'),
+              el(Glyph, { name: 'chevronDown', size: 11 })),
+            menuOpen === true ? el('div', null,
+              el('div', { className: 'tb-scrim', onClick: onToggleMenu, 'aria-hidden': true }),
+              el('div', { className: 'tb-menu', role: 'menu', 'aria-label': t('watch.start.menu') },
+                live ? el('button', { type: 'button', className: 'tb-menuItem', role: 'menuitem', onClick: onOpenSession },
+                  el(Glyph, { name: 'open', size: 12 }), t('action.openSession')) : null,
+                el('button', { type: 'button', className: 'tb-menuItem', role: 'menuitem', onClick: () => onStart('work') },
+                  el(Glyph, { name: 'start', size: 12 }), t('watch.start.work')),
+                el('button', { type: 'button', className: 'tb-menuItem', role: 'menuitem', onClick: () => onStart('review') },
+                  el(Glyph, { name: 'check', size: 12 }), t('watch.start.review')),
+                el('button', { type: 'button', className: 'tb-menuItem', role: 'menuitem', onClick: () => onStart('fix') },
+                  el(Glyph, { name: 'pr', size: 12 }), t('watch.start.fix')))) : null)),
+      );
+    }
+
+    function ProjectRow({ row, t, confirming, onToggleAutoClaim, onRemove, onRetry }) {
+      const { repo } = row;
+      const failed = repo.connection === 'error';
+      const loading = repo.connection === 'loading' || repo.connection === 'idle';
+      return el('div', { className: 'tb-trow', role: 'row', 'data-error': failed },
+        el('div', { className: 'tb-td tb-colProject', role: 'cell' },
+          el('span', { className: 'tb-projectIcon', 'aria-hidden': true }, el(Glyph, { name: 'repo', size: 14 })),
+          el('span', { className: 'tb-projectText' },
+            el('span', { className: 'tb-projectName', title: repo.id }, repo.name),
+            el('span', { className: 'tb-projectPath', title: repo.path || '' },
+              `${hostLabel(repo.platform, t)} · ${repo.path || t('project.githubOnly')}`)),
+          el('button', {
+            type: 'button', className: 'tb-iconButton tb-projectRemove',
+            'data-confirm': confirming === true,
+            title: confirming === true ? t('project.removeConfirm') : t('project.remove'),
+            'aria-label': t('project.remove'),
+            onClick: onRemove,
+          }, el(Glyph, { name: confirming === true ? 'warning' : 'close', size: 12 }))),
+        el('span', { className: 'tb-td tb-colNumber', role: 'cell', title: t('watch.project.issues', { open: row.issuesOpen, total: row.issuesTotal }) },
+          el('strong', null, row.issuesOpen), ` / ${row.issuesTotal}`),
+        el('span', { className: 'tb-td tb-colNumber', role: 'cell', title: t('watch.project.prs', { open: row.prsOpen, total: row.prsTotal }) },
+          el('strong', null, row.prsOpen), ` / ${row.prsTotal}`),
+        el('span', { className: 'tb-td tb-colNumber', role: 'cell' },
+          el('span', { className: 'tb-runningCount', 'data-active': row.running > 0 }, row.running)),
+        el('span', { className: 'tb-td', role: 'cell' },
+          el('span', { className: 'tb-conn', 'data-tone': connectionTone(repo.connection) },
+            loading ? el(Glyph, { name: 'spinner', size: 12 }) : el('span', { className: 'tb-statusDot', 'aria-hidden': true }),
+            el('span', null, t('project.connection.' + (failed ? 'error' : loading ? 'loading' : 'connected'))),
+            failed ? el('span', { className: 'tb-projectError' }, failureLabel(repo.error, t)) : null)),
+        el('span', { className: 'tb-td tb-colAutoClaim', role: 'cell' },
+          el('button', {
+            type: 'button', className: 'tb-toggle', 'data-active': repo.autoClaim === true,
+            'aria-pressed': repo.autoClaim === true,
+            title: t('watch.autoClaim.toggle', { repo: repo.id }),
+            onClick: onToggleAutoClaim,
+          }, el('span', { className: 'tb-toggleTrack', 'aria-hidden': true }, el('span', { className: 'tb-toggleThumb' })),
+          el('span', null, t(repo.autoClaim === true ? 'watch.autoClaim.on' : 'watch.autoClaim.off')))),
+        el('span', { className: 'tb-td tb-colAction', role: 'cell' },
+          failed ? el('button', { type: 'button', className: 'tb-button tb-buttonSmall', onClick: onRetry },
+            el(Glyph, { name: 'refresh', size: 12 }), t('project.retry')) : null),
+      );
+    }
+
+    function BoardList({ rows, t, onOpen }) {
+      return el('div', { className: 'tb-table tb-boardList', role: 'table', 'aria-label': t('board.list.aria') },
+        el('div', { className: 'tb-thead', role: 'row' },
+          el('span', { className: 'tb-th', role: 'columnheader' }, ''),
+          el('span', { className: 'tb-th', role: 'columnheader' }, t('watch.column.title')),
+          el('span', { className: 'tb-th', role: 'columnheader' }, t('watch.column.source')),
+          el('span', { className: 'tb-th', role: 'columnheader' }, t('board.listSummary')),
+          el('span', { className: 'tb-th', role: 'columnheader' }, t('watch.column.task')),
+          el('span', { className: 'tb-th', role: 'columnheader' }, t('watch.column.updated'))),
+        rows.map((row) => el('button', {
+          key: row.task.sessionId, type: 'button', className: 'tb-trow tb-listRow', role: 'row',
+          'aria-label': t('card.openAria', { title: row.task.title }),
+          onClick: () => onOpen(row.task.sessionId),
+        },
+          el('span', { className: 'tb-td tb-listDot', role: 'cell', 'data-state': row.state },
+            el(StateIcon, { state: row.state, size: 14 })),
+          el('span', { className: 'tb-td tb-colTitle', role: 'cell' },
+            el('span', { className: 'tb-rowTitle' }, row.task.title),
+            el('span', { className: 'tb-rowContext' },
+              el('span', { className: 'tb-rowContextText' }, row.task.projectPath || t('meta.unknown')))),
+          el('span', { className: 'tb-td', role: 'cell' },
+            el(SourceBadge, { source: row.source, t })),
+          el('span', { className: 'tb-td tb-listSummary', role: 'cell', title: row.summary }, row.summary),
+          el('span', { className: 'tb-td', role: 'cell' },
+            el('span', { className: 'tb-stateText', 'data-state': row.state }, t('state.' + row.state))),
+          el('span', { className: 'tb-td tb-colTime', role: 'cell' },
+            formatAge(row.task.lastActiveAt, Date.now(), t)))));
+    }
+
     function TaskBoardPage(props) {
       const { t, openSession } = props;
       const api = useMemo(() => createClientApi(), []);
@@ -895,6 +2148,20 @@ window.__ModuleLoader__.load({
       const [expanded, setExpanded] = useState(() => new Set());
       const [busy, setBusy] = useState(() => new Set());
       const [note, setNote] = useState(null);
+      const [module, setModule] = useState('board');
+      const [boardView, setBoardView] = useState('board');
+      const [watch, setWatch] = useState(null);
+      const [watchStatus, setWatchStatus] = useState('loading');
+      const [selectedRepos, setSelectedRepos] = useState(null);
+      const [addOpen, setAddOpen] = useState(false);
+      const [watchTab, setWatchTab] = useState('issues');
+      const [watchQuery, setWatchQuery] = useState('');
+      const [issueFilters, setIssueFilters] = useState(() => ({ ...ISSUE_FILTER_DEFAULTS }));
+      const [prFilters, setPrFilters] = useState(() => ({ ...PR_FILTER_DEFAULTS }));
+      const [filtersOpen, setFiltersOpen] = useState(false);
+      const [startMenu, setStartMenu] = useState(null);
+      const [refreshingWatch, setRefreshingWatch] = useState(false);
+      const [confirmRemove, setConfirmRemove] = useState(null);
       const mounted = useRef(true);
       const hasData = useRef(false);
 
@@ -915,13 +2182,28 @@ window.__ModuleLoader__.load({
           if (!mounted.current) return false;
           if (!hasData.current) setStatus('offline');
           notify('note.offline');
+        }
+        return false;
+      }, [api, notify]);
+
+      const loadWatch = useCallback(async () => {
+        try {
+          const value = await api.watch();
+          if (!mounted.current) return false;
+          setWatch(value);
+          setWatchStatus('ready');
+          return true;
+        } catch {
+          if (!mounted.current) return false;
+          setWatchStatus((current) => (current === 'ready' ? 'ready' : 'offline'));
           return false;
         }
-      }, [api, notify]);
+      }, [api]);
 
       useEffect(() => {
         mounted.current = true;
         void refresh();
+        void loadWatch();
         let source = null;
         try {
           if (typeof EventSource !== 'function') {
@@ -956,7 +2238,22 @@ window.__ModuleLoader__.load({
           mounted.current = false;
           source?.close();
         };
-      }, [refresh]);
+      }, [refresh, loadWatch]);
+
+      useEffect(() => {
+        const timer = setInterval(() => {
+          if (mounted.current) void loadWatch();
+        }, WATCH_POLL_MS);
+        return () => clearInterval(timer);
+      }, [loadWatch]);
+
+      useEffect(() => {
+        if (watch === null || watch.refreshing !== true) return undefined;
+        const timer = setTimeout(() => {
+          if (mounted.current) void loadWatch();
+        }, WATCH_REFRESH_POLL_MS);
+        return () => clearTimeout(timer);
+      }, [watch, loadWatch]);
 
       useEffect(() => {
         if (note === null) return undefined;
@@ -964,8 +2261,44 @@ window.__ModuleLoader__.load({
         return () => clearTimeout(timer);
       }, [note]);
 
-      const view = useMemo(() => groupTasks(tasks, query), [tasks, query]);
-      const attention = view.counts.attention;
+      const repos = watch?.repos ?? [];
+      const claims = watch?.claims ?? [];
+      const platform = watch?.platform ?? 'win32';
+      const selected = visibleRepos(repos, selectedRepos);
+      const selectedIds = selectedRepos;
+      const boardTasks = visibleBoardTasks(tasks, selectedIds, repos, claims);
+      const boardGroup = useMemo(() => groupTasks(boardTasks, query), [boardTasks, query]);
+      const boardList = useMemo(
+        () => boardRows(tasks, claims, selectedIds, repos, query),
+        [tasks, claims, selectedIds, repos, query],
+      );
+      const attention = boardGroup.counts.attention;
+      const failedVisible = selected.filter((repo) => repo.connection === 'error').length;
+      const allFailed = watch?.failures?.length ?? 0;
+      const githubStatus = watch?.github?.status ?? 'checking';
+      const viewer = watch?.viewer ?? { login: '' };
+      const watchIssues = selected.flatMap((repo) => repo.issues.map((issue) => ({ ...issue, repo })));
+      const watchPrs = selected.flatMap((repo) => repo.prs.map((pr) => ({ ...pr, repo })));
+      const issueView = filterWatchIssues(watchIssues, {
+        filters: issueFilters, query: watchQuery, viewer,
+      });
+      const prView = filterWatchPrs(watchPrs, {
+        filters: prFilters, query: watchQuery, viewer,
+      });
+      const filterDefaults = watchTab === 'prs' ? PR_FILTER_DEFAULTS : ISSUE_FILTER_DEFAULTS;
+      const activeFilters = activeFilterCount(watchTab === 'prs' ? prFilters : issueFilters, filterDefaults);
+      const visibleClaims = claims.filter((claim) => selected.some((repo) => repo.id === claim.repoId));
+      const watchLoading = watch === null && watchStatus === 'loading';
+      const reposLoading = selected.some((repo) => repo.connection === 'loading' || repo.connection === 'idle');
+      const connectionText = githubStatus === 'error'
+        ? `${t('connection.github')} · ${t('connection.error')}`
+        : allFailed > 0
+          ? `${t('connection.failed', { count: allFailed })} · ${t('connection.projects', { count: repos.length })}`
+          : githubStatus === 'connected'
+            ? `${t('connection.github')} · ${t('connection.connected')} · ${t('connection.projects', { count: repos.length })}`
+            : `${t('connection.github')} · ${t('connection.checking')}`;
+      const connectionState = githubStatus === 'error' ? 'error'
+        : allFailed > 0 ? 'warn' : githubStatus === 'connected' ? 'ok' : 'busy';
 
       const requestSummary = useCallback(async (sessionId) => {
         setBusy((current) => new Set(current).add(sessionId));
@@ -993,6 +2326,63 @@ window.__ModuleLoader__.load({
         if (await refresh()) notify('note.refreshed');
       }, [refresh, notify]);
 
+      const manualWatchRefresh = useCallback(async (repoId) => {
+        setRefreshingWatch(true);
+        try {
+          const result = await api.requestWatchRefresh(repoId);
+          if (result.ok !== true) throw new Error('refresh rejected');
+          setTimeout(() => { if (mounted.current) void loadWatch(); }, 500);
+          setTimeout(() => { if (mounted.current) setRefreshingWatch(false); }, 6000);
+        } catch {
+          if (mounted.current) setRefreshingWatch(false);
+          notify('watch.offline');
+        }
+      }, [api, loadWatch, notify]);
+
+      const addRepo = useCallback(async (input) => {
+        try {
+          const result = await api.updateWatchRepo({ action: 'add', ...input });
+          if (result.ok !== true) return result;
+          notify('watch.add.added', { repo: input.repo });
+          setRefreshingWatch(true);
+          setTimeout(() => { if (mounted.current) void loadWatch(); }, 500);
+          setTimeout(() => { if (mounted.current) setRefreshingWatch(false); }, 6000);
+          return result;
+        } catch {
+          return { ok: false, error: 'persist-failed' };
+        }
+      }, [api, loadWatch, notify]);
+
+      const updateAutoClaim = useCallback(async (repo, autoClaim) => {
+        try {
+          const result = await api.updateWatchRepo({ action: 'update', repoId: repo.id, autoClaim });
+          if (result.ok !== true) throw new Error(result.error ?? 'update');
+          notify('watch.add.updated');
+          void loadWatch();
+        } catch {
+          notify('watch.add.failed');
+        }
+      }, [api, loadWatch, notify]);
+
+      const removeRepo = useCallback(async (repo) => {
+        if (confirmRemove !== repo.id) {
+          setConfirmRemove(repo.id);
+          setTimeout(() => {
+            if (mounted.current) setConfirmRemove((current) => (current === repo.id ? null : current));
+          }, 4000);
+          return;
+        }
+        setConfirmRemove(null);
+        try {
+          const result = await api.updateWatchRepo({ action: 'remove', repoId: repo.id });
+          if (result.ok !== true) throw new Error(result.error ?? 'remove');
+          notify('watch.add.removed', { repo: repo.id });
+          void loadWatch();
+        } catch {
+          notify('watch.add.failed');
+        }
+      }, [api, confirmRemove, loadWatch, notify]);
+
       const openTask = useCallback((sessionId) => {
         try {
           openSession?.(sessionId);
@@ -1000,6 +2390,27 @@ window.__ModuleLoader__.load({
           notify('note.openFailed');
         }
       }, [openSession, notify]);
+
+      const startTask = useCallback(async (target, mode) => {
+        setStartMenu(null);
+        try {
+          const result = await api.startWatchTask({
+            repoId: target.repoId,
+            kind: target.kind,
+            number: target.number,
+            mode: mode ?? 'work',
+          });
+          if (result.ok !== true) {
+            notify(result.error === 'path-missing' ? 'watch.start.pathMissing' : 'watch.start.failed');
+            return;
+          }
+          notify(result.reused === true ? 'watch.start.reused' : 'watch.start.created');
+          void loadWatch();
+          void refresh();
+        } catch {
+          notify('watch.start.failed');
+        }
+      }, [api, loadWatch, refresh, notify]);
 
       const copyTask = useCallback(async (task) => {
         try {
@@ -1019,15 +2430,238 @@ window.__ModuleLoader__.load({
         });
       }, []);
 
-      const subtitle = t('panel.subtitle', { count: view.total, attention });
-      const connectionLabel = t('connection.' + connection);
+      const updateWatchQuery = (value) => {
+        setWatchQuery(value);
+        const nextTab = queryTabFor(value);
+        if (nextTab !== null && nextTab !== watchTab) setWatchTab(nextTab);
+      };
 
-      return el('section', { className: 'tb-page', 'aria-label': t('panel.title') },
-        el('header', { className: 'tb-top' },
-          el('div', { className: 'tb-heading' },
-            el('h1', { className: 'tb-pageTitle' }, t('panel.title')),
-            el('p', { className: 'tb-pageIntro' }, subtitle),
-          ),
+      const allSelected = selectedRepos === null || selectedRepos === undefined
+        || (repos.length > 0 && selectedRepos.size === repos.length);
+      const toggleAll = () => setSelectedRepos(allSelected ? new Set() : null);
+
+      const subtitle = t('panel.subtitle', { count: boardTasks.length, attention });
+      const connectionLabel = t('connection.' + connection);
+      const filtersTop = el('div', { className: 'tb-filterWrap' },
+        el('button', {
+          type: 'button', className: 'tb-button tb-filterButton', 'data-active': activeFilters > 0,
+          'aria-expanded': filtersOpen, onClick: () => setFiltersOpen(!filtersOpen),
+        },
+          el(Glyph, { name: 'filter', size: 13 }),
+          t('watch.filters'),
+          activeFilters > 0 ? el('span', { className: 'tb-filterCount' }, t('watch.filters.active', { count: activeFilters })) : null),
+        filtersOpen ? el('div', null,
+          el('div', { className: 'tb-scrim', onClick: () => setFiltersOpen(false), 'aria-hidden': true }),
+          el(FiltersPanel, {
+            tab: watchTab,
+            filters: watchTab === 'prs' ? prFilters : issueFilters,
+            onChange: (next) => (watchTab === 'prs' ? setPrFilters(next) : setIssueFilters(next)),
+            onClear: () => (watchTab === 'prs'
+              ? setPrFilters({ ...PR_FILTER_DEFAULTS })
+              : setIssueFilters({ ...ISSUE_FILTER_DEFAULTS })),
+            onClose: () => setFiltersOpen(false),
+            t,
+          })) : null);
+
+      const watchSearch = el('label', { className: 'tb-watchSearch' },
+        el(Glyph, { name: 'search', size: 14 }),
+        el('span', { className: 'tb-srOnly' }, t('watch.query.label')),
+        el('input', {
+          type: 'search', value: watchQuery, placeholder: t('watch.query.placeholder'),
+          'aria-label': t('watch.query.label'),
+          onChange: (event) => updateWatchQuery(event.target.value),
+        }),
+        watchQuery.length > 0 ? el('button', {
+          type: 'button', className: 'tb-searchClear',
+          onClick: () => updateWatchQuery(''),
+          'aria-label': t('action.clearSearch'),
+        }, el(Glyph, { name: 'close', size: 12 })) : null);
+
+      const watchRefreshButton = el('button', {
+        type: 'button', className: 'tb-iconButton tb-refresh',
+        onClick: () => manualWatchRefresh(),
+        title: t('watch.refresh'), 'aria-label': t('watch.refresh'),
+        disabled: refreshingWatch || watch?.refreshing === true,
+      }, el(Glyph, { name: refreshingWatch || watch?.refreshing === true ? 'spinner' : 'refresh', size: 15 }));
+
+      const failureBanner = failedVisible > 0
+        ? el('div', { className: 'tb-banner', role: 'alert' },
+          el(Glyph, { name: 'warning', size: 14 }),
+          el('span', null, t('watch.failed', { failed: failedVisible, total: selected.length })),
+          el('button', { type: 'button', className: 'tb-button tb-buttonSmall', onClick: () => manualWatchRefresh() },
+            t('watch.failedRetry')))
+        : null;
+
+      const issueHeaders = [
+        t('watch.column.id'), t('watch.column.title'), t('watch.column.issue'),
+        t('watch.column.pr'), t('watch.column.task'), t('watch.column.updated'), t('watch.column.actions'),
+      ];
+      const prHeaders = [
+        t('watch.column.id'), t('watch.column.title'), t('watch.column.reviewers'),
+        t('watch.column.checks'), t('watch.column.merge'), t('watch.column.task'),
+        t('watch.column.updated'), t('watch.column.start'),
+      ];
+      const projectHeaders = [
+        t('watch.column.project'), t('watch.column.issueCount'), t('watch.column.prCount'),
+        t('watch.column.running'), t('watch.column.connection'), t('watch.column.autoClaim'),
+        t('watch.column.actions'),
+      ];
+
+      const issueTable = el('div', { className: 'tb-table tb-watchTable', 'data-tab': 'issues', role: 'table' },
+        el('div', { className: 'tb-thead', role: 'row' },
+          issueHeaders.map((label) => el('span', { key: label, className: 'tb-th', role: 'columnheader' }, label))),
+        issueView.map((issue) => el(IssueRow, {
+          key: issue.id,
+          issue,
+          repo: issue.repo,
+          chain: issueChain(issue, watchPrs, claims, tasks),
+          t,
+          onStart: () => { void startTask({ repoId: issue.repoId, kind: 'issue', number: issue.number }, 'work'); },
+          onOpenSession: () => {
+            const claim = claimForTarget(claims, issue.repoId, 'issue', issue.number);
+            if (claim !== null) openTask(claim.sessionId);
+          },
+        })));
+
+      const prTable = el('div', { className: 'tb-table tb-watchTable', 'data-tab': 'prs', role: 'table' },
+        el('div', { className: 'tb-thead', role: 'row' },
+          prHeaders.map((label) => el('span', { key: label, className: 'tb-th', role: 'columnheader' }, label))),
+        prView.map((pr) => {
+          const key = `${pr.repoId}|pr|${pr.number}`;
+          return el(PrRow, {
+            key: pr.id,
+            pr,
+            repo: pr.repo,
+            chain: prChain(pr, watchIssues, claims, tasks),
+            t,
+            menuOpen: startMenu === key,
+            onToggleMenu: () => setStartMenu(startMenu === key ? null : key),
+            onStart: (mode) => { void startTask({ repoId: pr.repoId, kind: 'pr', number: pr.number }, mode); },
+            onOpenSession: () => {
+              const claim = claimForTarget(claims, pr.repoId, 'pr', pr.number);
+              if (claim !== null) openTask(claim.sessionId);
+            },
+          });
+        }));
+
+      const projectTable = el('div', { className: 'tb-table tb-watchTable', 'data-tab': 'projects', role: 'table' },
+        el('div', { className: 'tb-thead', role: 'row' },
+          projectHeaders.map((label) => el('span', { key: label, className: 'tb-th', role: 'columnheader' }, label))),
+        projectRows(selected, claims, tasks).map((row) => el(ProjectRow, {
+          key: row.repo.id,
+          row: { ...row, repo: { ...row.repo, platform } },
+          t,
+          confirming: confirmRemove === row.repo.id,
+          onToggleAutoClaim: () => { void updateAutoClaim(row.repo, row.repo.autoClaim !== true); },
+          onRemove: () => { void removeRepo(row.repo); },
+          onRetry: () => manualWatchRefresh(row.repo.id),
+        })));
+
+      const audit = el('section', { className: 'tb-audit', 'aria-label': t('watch.audit.title') },
+        el('h3', { className: 'tb-auditTitle' }, t('watch.audit.title')),
+        visibleClaims.length === 0
+          ? el('p', { className: 'tb-auditEmpty' }, t('watch.audit.empty'))
+          : el('ul', { className: 'tb-auditList' },
+            visibleClaims.slice(0, 10).map((claim, index) => el('li', { key: `${claim.sessionId}-${index}` },
+              el('button', {
+                type: 'button', className: 'tb-auditRow',
+                'aria-label': t('watch.audit.aria', {
+                  repo: claim.repoId,
+                  number: claim.number,
+                  trigger: t('watch.audit.trigger.' + claim.trigger),
+                  session: claim.sessionId,
+                }),
+                onClick: () => openTask(claim.sessionId),
+              },
+                el('span', { className: 'tb-auditTrigger', 'data-trigger': claim.trigger },
+                  t('watch.audit.trigger.' + claim.trigger)),
+                el('span', { className: 'tb-auditText' },
+                  el('strong', null, `${claim.repoId} #${claim.number}`),
+                  el('span', { title: claim.title }, claim.title)),
+                el('span', { className: 'tb-auditSession', title: claim.sessionId }, claim.sessionId))))));
+
+      const watchEmpty = (title, body, action) => el('div', { className: 'tb-noticePanel' },
+        el('h2', null, title),
+        el('p', null, body),
+        action ?? null);
+
+      let watchBody;
+      if (watchLoading) {
+        watchBody = el(SkeletonRows, {
+          columns: watchTab === 'prs' ? prHeaders : watchTab === 'projects' ? projectHeaders : issueHeaders,
+          rows: 5, t, loadingLabel: t('watch.loading'),
+        });
+      } else if (watchStatus === 'offline' && watch === null) {
+        watchBody = watchEmpty(t('watch.offline'), t('watch.offlineBody'),
+          el('button', { type: 'button', className: 'tb-button', onClick: () => { void loadWatch(); } },
+            el(Glyph, { name: 'refresh', size: 13 }), t('action.retry')));
+      } else if (repos.length === 0) {
+        watchBody = watchEmpty(t('watch.empty.projects'), t('watch.empty.projectsBody'),
+          el('button', { type: 'button', className: 'tb-button tb-buttonPrimary', onClick: () => setAddOpen(true) },
+            el(Glyph, { name: 'plus', size: 13 }), t('project.add')));
+      } else if (selected.length === 0) {
+        watchBody = watchEmpty(t('project.noneSelected'), t('watch.empty.body'),
+          el('button', { type: 'button', className: 'tb-button', onClick: () => setSelectedRepos(null) },
+            t('project.all')));
+      } else if (watchTab === 'projects') {
+        watchBody = el('div', null, projectTable, audit);
+      } else if (watchTab === 'issues') {
+        watchBody = issueView.length === 0
+          ? (reposLoading && watchIssues.length === 0
+            ? el(SkeletonRows, { columns: issueHeaders, rows: 4, t })
+            : watchEmpty(t('watch.empty.issues'), t('watch.empty.body')))
+          : issueTable;
+      } else {
+        watchBody = prView.length === 0
+          ? (reposLoading && watchPrs.length === 0
+            ? el(SkeletonRows, { columns: prHeaders, rows: 4, t })
+            : watchEmpty(t('watch.empty.prs'), t('watch.empty.body')))
+          : prTable;
+      }
+
+      const watchPanel = el('section', { className: 'tb-watch', 'aria-label': t('module.watch') },
+        el('div', { className: 'tb-tabs', role: 'tablist', 'aria-label': t('module.watch') },
+          [['issues', 'watch.tab.issues'], ['prs', 'watch.tab.prs'], ['projects', 'watch.tab.projects']]
+            .map(([key, label]) => el('button', {
+              key, type: 'button', role: 'tab', className: 'tb-tab',
+              'aria-selected': watchTab === key, 'data-active': watchTab === key,
+              onClick: () => { setWatchTab(key); setFiltersOpen(false); setStartMenu(null); },
+            }, t(label)))),
+        el('div', { className: 'tb-watchTools' },
+          watchTab === 'projects'
+            ? el('button', { type: 'button', className: 'tb-button', onClick: () => setAddOpen(true) },
+              el(Glyph, { name: 'plus', size: 13 }), t('project.add'))
+            : filtersTop,
+          watchTab === 'projects' ? null : watchSearch,
+          el('span', { className: 'tb-watchSpacer' }),
+          watchRefreshButton),
+        failureBanner,
+        watchBody);
+
+      const boardEmpty = tasks.length === 0
+        ? el('div', { className: 'tb-noticePanel' },
+          el('h2', null, t('note.noTasks')),
+          el('p', null, t('note.noTasksBody')))
+        : boardGroup.visible === 0
+          ? watchEmpty(t('board.listEmpty'), t('board.listEmptyBody'),
+            el('button', { type: 'button', className: 'tb-button', onClick: () => { setQuery(''); setSelectedRepos(null); } },
+              t('action.clearSearch')))
+          : null;
+
+      const boardPanel = el('section', { className: 'tb-boardPanel', 'aria-label': t('module.board') },
+        el('h1', { className: 'tb-srOnly' }, t('module.board')),
+        status === 'loading' && tasks.length === 0
+          ? el('div', { className: 'tb-noticePanel' }, el(Glyph, { name: 'spinner', size: 18 }), t('note.loading'))
+          : status === 'offline' && tasks.length === 0
+            ? el('div', { className: 'tb-noticePanel', role: 'alert' },
+              el('h2', null, t('note.offline')),
+              el('p', null, t('note.retryHint')),
+              el('button', { type: 'button', className: 'tb-button', onClick: manualRefresh },
+                el(Glyph, { name: 'refresh', size: 13 }), t('action.retry')))
+            : null,
+        el('div', { className: 'tb-boardHead' },
+          el('div', { className: 'tb-boardHeading' },
+            el('p', { className: 'tb-pageIntro' }, subtitle)),
           el('div', { className: 'tb-tools' },
             el('div', { className: 'tb-counts', 'aria-label': t('board.counts') },
               STATE_ORDER.map((state) => el('span', {
@@ -1035,9 +2669,7 @@ window.__ModuleLoader__.load({
               },
                 el(StateIcon, { state, size: 13, className: 'tb-countGlyph' }),
                 el('span', null, t('column.' + state)),
-                el('strong', null, view.counts[state]),
-              )),
-            ),
+                el('strong', null, boardGroup.counts[state])))),
             el('label', { className: 'tb-search' },
               el(Glyph, { name: 'search', size: 14 }),
               el('span', { className: 'tb-srOnly' }, t('search.label')),
@@ -1051,73 +2683,90 @@ window.__ModuleLoader__.load({
                 type: 'button', className: 'tb-searchClear',
                 onClick: () => setQuery(''),
                 'aria-label': t('action.clearSearch'),
-              }, el(Glyph, { name: 'close', size: 12 })) : null,
-            ),
+              }, el(Glyph, { name: 'close', size: 12 })) : null),
+            el('div', { className: 'tb-viewToggle', role: 'group', 'aria-label': t('view.modeAria') },
+              el('button', {
+                type: 'button', className: 'tb-viewButton', 'data-active': boardView === 'board',
+                'aria-pressed': boardView === 'board',
+                onClick: () => setBoardView('board'),
+              }, el(Glyph, { name: 'columns', size: 13 }), t('view.board')),
+              el('button', {
+                type: 'button', className: 'tb-viewButton', 'data-active': boardView === 'list',
+                'aria-pressed': boardView === 'list',
+                onClick: () => setBoardView('list'),
+              }, el(Glyph, { name: 'list', size: 13 }), t('view.list'))),
             el('button', {
               type: 'button', className: 'tb-iconButton tb-refresh',
               onClick: manualRefresh, title: t('action.refresh'), 'aria-label': t('card.refreshAria'),
             }, el(Glyph, { name: 'refresh', size: 15 })),
             el('span', { className: 'tb-connection', 'data-connection': connection, role: 'status', 'aria-live': 'polite' },
               el('span', { className: 'tb-connectionDot', 'aria-hidden': true }),
-              connectionLabel,
-            ),
-          ),
-        ),
-        query.length > 0 ? el('p', { className: 'tb-results' },
-          t('search.results', { count: view.visible, total: view.total })) : null,
-        status === 'loading' && tasks.length === 0
-          ? el('div', { className: 'tb-noticePanel' }, el(Glyph, { name: 'spinner', size: 18 }), t('note.loading'))
-          : status === 'offline' && tasks.length === 0
-            ? el('div', { className: 'tb-noticePanel', role: 'alert' },
-              el('h2', null, t('note.offline')),
-              el('p', null, t('note.retryHint')),
-              el('button', { type: 'button', className: 'tb-button', onClick: manualRefresh },
-                el(Glyph, { name: 'refresh', size: 13 }), t('action.retry')))
-            : tasks.length === 0
-              ? el('div', { className: 'tb-noticePanel' },
-                el('h2', null, t('note.noTasks')),
-                el('p', null, t('note.noTasksBody')))
-              : null,
-        tasks.length > 0 ? el('div', { className: 'tb-board', 'aria-label': t('board.aria', { count: view.visible }) },
-          view.columns.map((column) => el('section', {
-            key: column.state, className: 'tb-column', 'data-state': column.state,
-            'aria-label': `${t('column.' + column.state)} (${column.count})`,
-          },
-            el('header', { className: 'tb-columnHead' },
-              el('span', { className: 'tb-columnGlyph', 'aria-hidden': true },
-                el(StateIcon, { state: column.state, size: 13 })),
-              el('h2', null, t('column.' + column.state)),
-              el('span', { className: 'tb-columnCount' }, column.count),
-            ),
-            el('div', { className: 'tb-columnBody' },
-              column.tasks.length === 0
-                ? el('p', { className: 'tb-columnEmpty' }, t('column.empty'))
-                : column.tasks.map((task) => el(TaskCard, {
-                  key: task.sessionId, task, t,
-                  expanded: expanded.has(task.sessionId),
-                  busy: busy.has(task.sessionId),
-                  onToggle: () => toggle(task.sessionId),
-                  onOpen: () => openTask(task.sessionId),
-                  onCopy: () => { void copyTask(task); },
-                  onRequest: () => { void requestSummary(task.sessionId); },
-                  onRefresh: manualRefresh,
-                })),
-            ),
-          )),
-        ) : null,
-        query.length > 0 && view.visible === 0 && tasks.length > 0
-          ? el('div', { className: 'tb-noticePanel' },
-            el('h2', null, t('search.empty')),
-            el('p', null, t('search.emptyBody')),
-            el('button', { type: 'button', className: 'tb-button', onClick: () => setQuery('') }, t('action.clearSearch')))
-          : null,
+              connectionLabel))),
+        query.length > 0 && boardView === 'board' ? el('p', { className: 'tb-results' },
+          t('search.results', { count: boardGroup.visible, total: boardTasks.length })) : null,
+        boardEmpty,
+        boardView === 'list'
+          ? (boardList.length > 0 ? el(BoardList, { rows: boardList, t, onOpen: openTask }) : null)
+          : (boardGroup.visible > 0 ? el('div', { className: 'tb-board', 'aria-label': t('board.aria', { count: boardGroup.visible }) },
+            boardGroup.columns.map((column) => el('section', {
+              key: column.state, className: 'tb-column', 'data-state': column.state,
+              'aria-label': `${t('column.' + column.state)} (${column.count})`,
+            },
+              el('header', { className: 'tb-columnHead' },
+                el('span', { className: 'tb-columnGlyph', 'aria-hidden': true },
+                  el(StateIcon, { state: column.state, size: 13 })),
+                el('h2', null, t('column.' + column.state)),
+                el('span', { className: 'tb-columnCount' }, column.count)),
+              el('div', { className: 'tb-columnBody' },
+                column.tasks.length === 0
+                  ? el('p', { className: 'tb-columnEmpty' }, t('column.empty'))
+                  : column.tasks.map((task) => el(TaskCard, {
+                    key: task.sessionId, task, t,
+                    expanded: expanded.has(task.sessionId),
+                    busy: busy.has(task.sessionId),
+                    onToggle: () => toggle(task.sessionId),
+                    onOpen: () => openTask(task.sessionId),
+                    onCopy: () => { void copyTask(task); },
+                    onRequest: () => { void requestSummary(task.sessionId); },
+                    onRefresh: manualRefresh,
+                  })))))) : null));
+
+      return el('section', { className: 'tb-page', 'aria-label': t('module.board') },
+        el('header', { className: 'tb-appbar' },
+          el('div', { className: 'tb-modules', role: 'tablist', 'aria-label': t('module.switchAria') },
+            el('button', {
+              type: 'button', role: 'tab', className: 'tb-module', 'data-active': module === 'board',
+              'aria-selected': module === 'board', onClick: () => setModule('board'),
+            }, el(Glyph, { name: 'columns', size: 14 }), t('module.board')),
+            el('button', {
+              type: 'button', role: 'tab', className: 'tb-module', 'data-active': module === 'watch',
+              'aria-selected': module === 'watch', onClick: () => { setModule('watch'); void loadWatch(); },
+            }, el(Glyph, { name: 'issue', size: 14 }), t('module.watch'))),
+          el('div', { className: 'tb-appbarRight' },
+            el(ProjectPicker, {
+              t, repos, selectedIds: selectedRepos, platform,
+              onToggle: (repoId) => setSelectedRepos((current) => toggleRepoSelection(current, repos, repoId)),
+              onToggleAll: toggleAll,
+              onAdd: () => setAddOpen(true),
+            }),
+            el('span', {
+              className: 'tb-globalConn', 'data-tone': connectionState,
+              role: 'status', 'aria-live': 'polite',
+            },
+              el('span', { className: 'tb-statusDot', 'aria-hidden': true }),
+              el('span', null, connectionText)))),
+        module === 'board' ? boardPanel : watchPanel,
+        addOpen ? el(AddRepoDialog, {
+          t,
+          onClose: () => setAddOpen(false),
+          onAdd: addRepo,
+        }) : null,
         note !== null ? el('div', { className: 'tb-toast', role: 'status', 'aria-live': 'polite' },
           t(note.key, note.params),
           el('button', {
             type: 'button', className: 'tb-toastClose', 'aria-label': t('action.dismiss'),
             onClick: () => setNote(null),
-          }, '×'),
-        ) : null,
+          }, '×')) : null,
       );
     }
 
@@ -1253,6 +2902,197 @@ window.__ModuleLoader__.load({
 @media (max-width:1200px){.tb-board{grid-template-columns:repeat(5,260px)}}
 @media (max-width:760px){.tb-top{align-items:flex-start}.tb-tools{width:100%;justify-content:flex-start}.tb-counts{order:3;width:100%;justify-content:space-between}.tb-search{max-width:none}.tb-board{grid-template-columns:1fr;overflow-x:visible}.tb-columnBody{max-height:none}.tb-metaPath{direction:ltr}}
 @media (prefers-reduced-motion:reduce){.tb-spin{animation:none}.tb-page *{scroll-behavior:auto}}
+.tb-appbar{display:flex;align-items:center;justify-content:space-between;gap:var(--tb-space-3);flex-wrap:wrap;margin-bottom:var(--tb-space-4)}
+.tb-modules{display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1)}
+.tb-module{display:inline-flex;align-items:center;gap:var(--tb-space-1);height:30px;padding:0 var(--tb-space-3);border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.tb-module:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.tb-module[data-active=true]{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);box-shadow:0 1px 2px color-mix(in srgb,var(--dsw-alias-label-primary) 10%,transparent);font-weight:600}
+.tb-appbarRight{display:flex;align-items:center;gap:var(--tb-space-3);flex-wrap:wrap;justify-content:flex-end}
+.tb-globalConn{display:inline-flex;align-items:center;gap:var(--tb-space-1);color:var(--dsw-alias-label-secondary);font-size:12px;white-space:nowrap}
+.tb-globalConn[data-tone=error]{color:var(--dsw-alias-state-error-primary)}
+.tb-globalConn[data-tone=warn]{color:var(--dsw-alias-state-warn-primary)}
+.tb-statusDot{width:7px;height:7px;flex:0 0 auto;border-radius:50%;background:var(--dsw-alias-label-tertiary)}
+[data-tone=ok]>.tb-statusDot,.tb-pickerStatus[data-tone=ok] .tb-statusDot,.tb-conn[data-tone=ok] .tb-statusDot{background:var(--dsw-alias-state-success-primary)}
+[data-tone=error]>.tb-statusDot,.tb-pickerStatus[data-tone=error] .tb-statusDot,.tb-conn[data-tone=error] .tb-statusDot{background:var(--dsw-alias-state-error-primary)}
+[data-tone=warn]>.tb-statusDot,.tb-pickerStatus[data-tone=warn] .tb-statusDot{background:var(--dsw-alias-state-warn-primary)}
+[data-tone=busy]>.tb-statusDot,.tb-pickerStatus[data-tone=busy] .tb-statusDot{background:var(--dsw-alias-state-business-primary)}
+.tb-picker{position:relative}
+.tb-pickerButton{display:inline-flex;align-items:center;gap:var(--tb-space-1);height:32px;max-width:min(320px,60vw);padding:0 var(--tb-space-2);border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;cursor:pointer}
+.tb-pickerButton:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.tb-pickerButtonLabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb-chevron{color:var(--dsw-alias-label-tertiary)}
+.tb-scrim{position:fixed;inset:0;z-index:30;background:transparent}
+.tb-popover{position:absolute;z-index:31;top:calc(100% + 6px);right:0;display:flex;flex-direction:column;width:min(380px,calc(100vw - 32px));max-height:min(70vh,520px);border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-overlay);box-shadow:0 16px 40px color-mix(in srgb,var(--dsw-alias-label-primary) 18%,transparent);overflow:hidden}
+.tb-popoverHead{display:flex;align-items:center;gap:var(--tb-space-2);padding:var(--tb-space-2)}
+.tb-popoverSearch{display:flex;align-items:center;flex:1;gap:var(--tb-space-1);min-width:0;height:30px;padding:0 var(--tb-space-2);border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-tertiary)}
+.tb-popoverSearch input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}
+.tb-popoverClose{width:28px;height:28px;flex:0 0 auto}
+.tb-popoverFoot{display:flex;align-items:center;justify-content:flex-end;gap:var(--tb-space-2);padding:var(--tb-space-2);border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
+.tb-popoverFootSpread{justify-content:space-between}
+.tb-pickerList{display:flex;flex-direction:column;gap:2px;overflow-y:auto;padding:0 var(--tb-space-1) var(--tb-space-2)}
+.tb-pickerRow{display:flex;align-items:center;gap:var(--tb-space-2);width:100%;padding:var(--tb-space-2);border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;text-align:left;cursor:pointer}
+.tb-pickerRow:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.tb-pickerRow[data-selected=true]{background:var(--dsw-alias-bg-layer-2)}
+.tb-pickerRow[data-error=true] .tb-pickerName{color:var(--dsw-alias-state-error-primary)}
+.tb-pickerAll{border-bottom:1px solid var(--dsw-alias-border-l1);border-radius:0;padding:var(--tb-space-2) var(--tb-space-2) var(--tb-space-2)}
+.tb-check{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex:0 0 auto;border:1px solid var(--dsw-alias-border-l2);border-radius:4px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-state-success-primary)}
+.tb-check[data-checked=true]{border-color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 14%,transparent)}
+.tb-pickerIcon{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-tertiary)}
+.tb-pickerText{display:flex;flex-direction:column;min-width:0;flex:1;gap:1px}
+.tb-pickerName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.tb-pickerPath{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary);font-size:11px;direction:ltr;text-align:left}
+.tb-pickerMeta{margin-left:auto;color:var(--dsw-alias-label-tertiary);font-size:11px;white-space:nowrap}
+.tb-pickerStatus{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;color:var(--dsw-alias-label-tertiary)}
+.tb-pickerError{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-state-error-primary);font-size:10px}
+.tb-pickerEmpty{padding:var(--tb-space-3);margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;text-align:center}
+.tb-boardPanel{display:flex;flex-direction:column;gap:var(--tb-space-3)}
+.tb-boardHead{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--tb-space-3);flex-wrap:wrap}
+.tb-boardHeading{display:flex;flex-direction:column;gap:var(--tb-space-1);min-width:180px}
+.tb-viewToggle{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1)}
+.tb-viewButton{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 var(--tb-space-2);border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;cursor:pointer;white-space:nowrap}
+.tb-viewButton[data-active=true]{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
+.tb-watch{display:flex;flex-direction:column;gap:var(--tb-space-3)}
+.tb-tabs{display:inline-flex;align-items:center;gap:2px;align-self:flex-start;padding:2px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1)}
+.tb-tab{height:28px;padding:0 var(--tb-space-3);border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer}
+.tb-tab:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.tb-tab[data-active=true]{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:600}
+.tb-watchTools{display:flex;align-items:center;gap:var(--tb-space-2);flex-wrap:wrap}
+.tb-watchSpacer{flex:1}
+.tb-watchSearch{display:flex;align-items:center;gap:var(--tb-space-2);flex:1 1 300px;min-width:240px;max-width:520px;padding:0 var(--tb-space-2);border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-tertiary)}
+.tb-watchSearch:focus-within{border-color:var(--dsw-alias-state-business-primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-state-business-primary) 16%,transparent)}
+.tb-watchSearch input{flex:1;min-width:0;height:32px;border:0;outline:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit}
+.tb-filterWrap{position:relative}
+.tb-filterButton{height:32px}
+.tb-filterButton[data-active=true]{border-color:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-label-primary)}
+.tb-filterCount{padding:0 5px;border-radius:99px;background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 14%,transparent);color:var(--dsw-alias-state-business-primary);font-size:10px}
+.tb-filtersPop{left:0;right:auto;width:min(520px,calc(100vw - 32px));max-height:none;padding-bottom:0}
+.tb-popoverTitle{margin:0;font-size:13px;font-weight:650}
+.tb-filterGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--tb-space-2);padding:var(--tb-space-2)}
+.tb-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.tb-fieldLabel{color:var(--dsw-alias-label-tertiary);font-size:10px;letter-spacing:.02em;text-transform:uppercase}
+.tb-field input,.tb-field select{width:100%;height:30px;padding:0 var(--tb-space-2);border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}
+.tb-segmented{display:flex;gap:2px;padding:2px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1)}
+.tb-segment{flex:1;height:26px;border:0;border-radius:3px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;cursor:pointer;white-space:nowrap}
+.tb-segment[data-active=true]{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
+.tb-toggle{display:inline-flex;align-items:center;gap:var(--tb-space-1);height:30px;padding:0;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.tb-toggleTrack{display:inline-flex;align-items:center;width:30px;height:17px;padding:2px;border-radius:99px;background:var(--dsw-alias-border-l2);transition:background .15s ease}
+.tb-toggleThumb{width:13px;height:13px;border-radius:50%;background:var(--dsw-alias-bg-base);transition:transform .15s ease}
+.tb-toggle[data-active=true] .tb-toggleTrack{background:var(--dsw-alias-state-success-primary)}
+.tb-toggle[data-active=true] .tb-toggleThumb{transform:translateX(13px)}
+.tb-checkField{display:flex;align-items:center;gap:var(--tb-space-2);color:var(--dsw-alias-label-secondary);font-size:12px;cursor:pointer}
+.tb-banner{display:flex;align-items:center;gap:var(--tb-space-2);padding:var(--tb-space-2) var(--tb-space-3);border:1px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 45%,var(--dsw-alias-border-l1));border-radius:var(--dsw-radius-md);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,transparent);color:var(--dsw-alias-state-error-primary);font-size:12px}
+.tb-banner span{flex:1}
+.tb-banner .tb-button{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1)}
+.tb-table{display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);overflow-x:auto;overflow-y:hidden}
+.tb-thead,.tb-trow{display:grid;grid-template-columns:var(--tb-cols);align-items:center;min-width:var(--tb-min,900px);gap:0;border-bottom:1px solid var(--dsw-alias-border-l1)}
+.tb-thead{background:var(--dsw-alias-bg-layer-2);position:sticky;top:0;z-index:1}
+.tb-th{padding:var(--tb-space-2) var(--tb-space-2);color:var(--dsw-alias-label-tertiary);font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb-trow{background:transparent}
+.tb-trow:last-child{border-bottom:0}
+.tb-trow:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.tb-td{display:flex;align-items:center;gap:var(--tb-space-1);min-width:0;padding:var(--tb-space-2);color:var(--dsw-alias-label-secondary);font-size:12px;overflow:hidden}
+.tb-watchTable[data-tab=issues]{--tb-cols:74px minmax(260px,2.4fr) 92px minmax(160px,1.1fr) 138px 96px 136px;--tb-min:960px}
+.tb-watchTable[data-tab=prs]{--tb-cols:74px minmax(260px,2.4fr) 132px 108px 112px 138px 96px 136px;--tb-min:1060px}
+.tb-watchTable[data-tab=projects]{--tb-cols:minmax(260px,2fr) 96px 96px 112px 138px 118px 96px;--tb-min:920px}
+.tb-skeletonTable .tb-thead,.tb-skeletonTable .tb-trow{grid-template-columns:repeat(7,minmax(0,1fr));--tb-min:720px}
+.tb-skeletonRow:hover{background:transparent}
+.tb-skel{display:block;width:100%;height:10px;border-radius:4px;background:color-mix(in srgb,var(--dsw-alias-label-tertiary) 18%,transparent);animation:tb-pulse 1.4s ease-in-out infinite}
+.tb-skel[data-width=short]{width:62%}
+@keyframes tb-pulse{50%{opacity:.45}}
+.tb-colId{font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);white-space:nowrap}
+.tb-colTitle{flex-direction:column;align-items:flex-start;gap:3px}
+.tb-rowTitle{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary);font-size:13px;font-weight:600;text-decoration:none}
+a.tb-rowTitle:hover{text-decoration:underline;text-underline-offset:2px}
+.tb-rowContext{display:flex;align-items:center;gap:5px;min-width:0;width:100%;overflow:hidden;color:var(--dsw-alias-label-tertiary);font-size:11px;white-space:nowrap}
+.tb-rowContextText{overflow:hidden;text-overflow:ellipsis}
+.tb-colChain{flex-wrap:wrap;gap:4px}
+.tb-colTime{color:var(--dsw-alias-label-tertiary);font-size:11px;white-space:nowrap}
+.tb-colAction{justify-content:flex-end;overflow:visible}
+.tb-table .tb-buttonSmall{margin-top:0;height:26px}
+.tb-stateText{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font-size:11px;white-space:nowrap}
+.tb-stateText[data-state=running]{color:var(--dsw-alias-state-business-primary)}
+.tb-stateText[data-state=attention]{color:var(--dsw-alias-state-error-primary)}
+.tb-stateText[data-state=background]{color:var(--dsw-alias-state-warn-primary)}
+.tb-stateText[data-state=continuable]{color:var(--dsw-alias-state-success-primary)}
+.tb-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:2px 7px;border-radius:999px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font-size:10px;white-space:nowrap}
+.tb-chip[data-tone=ok]{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 11%,transparent)}
+.tb-chip[data-tone=error]{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 11%,transparent)}
+.tb-chip[data-tone=warn]{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 11%,transparent)}
+.tb-chip[data-tone=busy]{color:var(--dsw-alias-state-business-primary);background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 11%,transparent)}
+.tb-chip[data-tone=accent]{color:var(--dsw-alias-state-business-primary);background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 11%,transparent)}
+.tb-chipLabel{overflow:hidden;text-overflow:ellipsis}
+.tb-chip svg{flex:0 0 auto}
+.tb-inlineBadge{display:inline-flex;align-items:center;padding:1px 6px;border-radius:999px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-tertiary);font-size:10px;white-space:nowrap}
+.tb-inlineBadge[data-tone=ok]{color:var(--dsw-alias-state-success-primary)}
+.tb-muted{color:var(--dsw-alias-label-tertiary);font-size:11px}
+.tb-taskChip{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border:0;border-radius:999px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;white-space:nowrap;cursor:pointer}
+.tb-taskChip[data-state=running]{color:var(--dsw-alias-state-business-primary)}
+.tb-taskChip[data-state=attention]{color:var(--dsw-alias-state-error-primary)}
+.tb-taskChip[data-state=background]{color:var(--dsw-alias-state-warn-primary)}
+.tb-taskChip[data-state=continuable]{color:var(--dsw-alias-state-success-primary)}
+.tb-taskChip[data-state=ended]{color:var(--dsw-alias-label-tertiary)}
+.tb-reviewers{display:inline-flex;align-items:center;gap:3px;min-width:0}
+.tb-reviewer{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;flex:0 0 auto;border-radius:50%;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:8px;font-weight:650;letter-spacing:.02em;border:1px solid var(--dsw-alias-border-l1)}
+.tb-reviewer[data-state=approved]{border-color:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-state-success-primary)}
+.tb-reviewer[data-state=changes_requested]{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}
+.tb-reviewer[data-state=pending]{border-color:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-state-warn-primary)}
+.tb-reviewerMore{width:auto;padding:0 5px;border-radius:999px;font-size:9px}
+.tb-source{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:999px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font-size:10px;white-space:nowrap}
+.tb-source[data-kind=github]{color:var(--dsw-alias-state-business-primary)}
+.tb-colProject{gap:var(--tb-space-2)}
+.tb-projectIcon{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-tertiary)}
+.tb-projectText{display:flex;flex-direction:column;min-width:0;flex:1;gap:1px}
+.tb-projectName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary);font-weight:600}
+.tb-projectPath{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary);font-size:10px;direction:ltr;text-align:left}
+.tb-projectError{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-state-error-primary);font-size:10px}
+.tb-trow[data-error=true] .tb-projectName{color:var(--dsw-alias-state-error-primary)}
+.tb-projectRemove{width:24px;height:24px;flex:0 0 auto;border-color:transparent;background:transparent}
+.tb-projectRemove[data-confirm=true]{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary)}
+.tb-colNumber{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tb-colNumber strong{color:var(--dsw-alias-label-primary)}
+.tb-runningCount{display:inline-flex;align-items:center;justify-content:center;min-width:22px;padding:1px 6px;border-radius:999px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-tertiary);font-size:11px;font-variant-numeric:tabular-nums}
+.tb-runningCount[data-active=true]{background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 12%,transparent);color:var(--dsw-alias-state-business-primary)}
+.tb-conn{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:11px}
+.tb-conn[data-tone=ok]{color:var(--dsw-alias-state-success-primary)}
+.tb-conn[data-tone=error]{color:var(--dsw-alias-state-error-primary)}
+.tb-conn[data-tone=busy]{color:var(--dsw-alias-state-business-primary)}
+.tb-colAutoClaim{justify-content:flex-start}
+.tb-startMenuWrap{display:inline-flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0}
+.tb-menu{z-index:31;display:flex;flex-direction:column;min-width:150px;padding:4px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-overlay);box-shadow:0 12px 30px color-mix(in srgb,var(--dsw-alias-label-primary) 16%,transparent)}
+.tb-menuItem{display:flex;align-items:center;gap:var(--tb-space-2);height:28px;padding:0 var(--tb-space-2);border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;text-align:left;cursor:pointer;white-space:nowrap}
+.tb-menuItem:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.tb-audit{display:flex;flex-direction:column;gap:var(--tb-space-2);padding:var(--tb-space-3);border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1)}
+.tb-auditTitle{margin:0;font-size:12px;font-weight:650;color:var(--dsw-alias-label-secondary)}
+.tb-auditEmpty{margin:0;color:var(--dsw-alias-label-tertiary);font-size:11px}
+.tb-auditList{display:flex;flex-direction:column;gap:2px;margin:0;padding:0;list-style:none}
+.tb-auditRow{display:flex;align-items:center;gap:var(--tb-space-2);width:100%;padding:5px 6px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;text-align:left;cursor:pointer}
+.tb-auditRow:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.tb-auditTrigger{flex:0 0 auto;padding:1px 6px;border-radius:999px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-tertiary);font-size:9px}
+.tb-auditTrigger[data-trigger=auto]{color:var(--dsw-alias-state-business-primary);background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 11%,transparent)}
+.tb-auditText{display:flex;align-items:baseline;gap:var(--tb-space-2);min-width:0;flex:1;overflow:hidden}
+.tb-auditText strong{flex:0 0 auto;color:var(--dsw-alias-label-primary);font-weight:600}
+.tb-auditText span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary)}
+.tb-auditSession{flex:0 0 auto;color:var(--dsw-alias-label-tertiary);font-family:var(--dsw-font-family-mono,monospace);font-size:10px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb-boardList{--tb-cols:34px minmax(240px,2fr) 106px minmax(200px,1.7fr) 94px 92px;--tb-min:840px}
+.tb-listRow{width:100%;border:0;border-bottom:1px solid var(--dsw-alias-border-l1);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0}
+.tb-listRow:last-child{border-bottom:0}
+.tb-listRow:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.tb-listDot{justify-content:center}
+.tb-listDot svg{display:block;color:var(--dsw-alias-label-tertiary)}
+.tb-listDot[data-state=running] svg{color:var(--dsw-alias-state-business-primary)}
+.tb-listDot[data-state=attention] svg{color:var(--dsw-alias-state-error-primary)}
+.tb-listDot[data-state=background] svg{color:var(--dsw-alias-state-warn-primary)}
+.tb-listDot[data-state=continuable] svg{color:var(--dsw-alias-state-success-primary)}
+.tb-listSummary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;line-height:var(--dsw-line-height,1.45);color:var(--dsw-alias-label-secondary)}
+.tb-dialog{position:fixed;z-index:40;top:12vh;left:50%;transform:translateX(-50%);width:min(460px,calc(100vw - 32px));display:flex;flex-direction:column;gap:var(--tb-space-3);padding:var(--tb-space-4);border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-overlay);box-shadow:0 24px 60px color-mix(in srgb,var(--dsw-alias-label-primary) 24%,transparent)}
+.tb-dialogTitle{margin:0;font-size:15px;font-weight:650}
+.tb-dialogHint{margin:0;color:var(--dsw-alias-label-tertiary);font-size:11px}
+.tb-dialogError{margin:0;color:var(--dsw-alias-state-error-primary);font-size:11px}
+.tb-dialogActions{display:flex;justify-content:flex-end;gap:var(--tb-space-2)}
+.tb-buttonPrimary{background:var(--dsw-alias-state-business-primary);border-color:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-bg-base)}
+.tb-buttonPrimary:hover{background:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-bg-base);filter:brightness(1.05)}
+.tb-buttonPrimary:disabled{filter:none}
+@media (max-width:760px){.tb-appbar{align-items:flex-start}.tb-appbarRight{width:100%;justify-content:flex-start}.tb-modules{width:100%;justify-content:space-between}.tb-module{flex:1;justify-content:center}.tb-filterGrid{grid-template-columns:1fr}.tb-filtersPop{position:fixed;top:auto;bottom:12px;left:12px;right:12px;width:auto;max-height:70vh;overflow-y:auto}.tb-dialog{top:auto;bottom:12px;transform:translateX(-50%);max-height:80vh;overflow-y:auto}.tb-watchSearch{max-width:none}.tb-auditSession{display:none}}
 `;
 
     function insertStyles(ctx) {
