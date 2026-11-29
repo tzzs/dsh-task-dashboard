@@ -24,6 +24,21 @@ DSH session events
         |
         v
   Kanban client (client.js)
+
+gh CLI (issues, pull requests, checks, reviewers)
+        |
+        v
+  Watch service (lib/watch/service.js)
+        |  per-repository cache, refresh, quota gate
+        |  auto-claim through the Host Session API
+        v
+  Watch store (<DSH_HOME>/task-board/watch.json)
+        |
+        v
+  HTTP watch routes (lib/http/routes.js)
+        |
+        v
+  Task Watch client (client.js)
 ```
 
 ## Modules
@@ -43,7 +58,13 @@ DSH session events
 | `lib/summary/scheduler.js` | Per-session queue, one in-flight request, dirty flag, global fan-out cap. |
 | `lib/http/routes.js` | Request fence, body bounds, state, SSE, summary endpoints. |
 | `lib/http/sse.js` | Named SSE frames, heartbeat, client cap, teardown. |
-| `client.js` | Main panel, sidebar entry, five-column board, search, summary states, SSE client. |
+| `lib/watch/gh.js` | The only `gh` invocations, serialized with a minimum spacing, GraphQL quota probe. |
+| `lib/watch/parse.js` | Pure normalization of gh rows into issues, pull requests, checks, reviewers, and merge state. |
+| `lib/watch/query.js` | The search grammar and the structured filter semantics. |
+| `lib/watch/store.js` | Atomic store for watched repositories, the seen-issue watermark, and the claim audit. |
+| `lib/watch/claim.js` | The claim prompt and the single orchestration entry that starts a DSH session. |
+| `lib/watch/service.js` | Per-repository cache, timed and manual refresh, failure isolation, auto-claim, read model. |
+| `client.js` | Main panel, sidebar entry, module switch, project picker, board and list views, watch lists, filters, summary states, SSE client. |
 
 ## Event collection
 
@@ -81,19 +102,21 @@ Route selection is dynamic:
 2. `ctx.agentDefaultModel.currentSelection()`.
 3. Any live session's latest request route.
 
-No vendor, model name, or API key is hardcoded. The service uses `ctx.llm.prepareCall` and the prepared stream. It does not invoke tools or mutate a session.
+No vendor, model name, or API key is hardcoded. The service uses `ctx.llm.prepareCall` and the prepared stream. The call has a 2000 token output cap, and its configure callback selects the least advertised reasoning effort so reasoning tokens cannot consume the whole budget before JSON begins. It does not invoke tools or mutate a session.
 
 Triggering:
 
 - Immediate: turn start, turn end, todo changes that alter completed or in-progress counts, job registration, job settlement, tool error.
 - Batched: 6 ordinary key events or 25 seconds without an update.
+- Active sessions refresh through the same path, so a running turn is never waiting for a turn end to update.
 - Session end: turn end is the final summary trigger for a completed turn. Session disposal also requests a final summary when the last summary is behind the session facts.
 
 Concurrency:
 
 - One request per session.
 - New events set a dirty flag while a request is running.
-- A dirty session starts a second pass when the first settles.
+- A dirty session starts a second pass when the first settles, subject to a 20 second success interval.
+- A failed pass waits 60 seconds before another automatic attempt. Manual retry bypasses the interval.
 - The old summary stays visible while `summaryStatus` is `generating`.
 - At most two summaries run globally.
 - Plugin unload aborts in-flight requests and clears timers.
@@ -111,6 +134,10 @@ Every route calls `connection.requestRejection`. The Connection service is a req
 - `GET /task-board/state`: version, generation time, tasks.
 - `GET /task-board/events`: SSE snapshot plus `upsert`, `patch`, `summary`, and `remove` frames.
 - `POST /task-board/summary`: manual summary request for one session, deduplicated by the scheduler.
+- `GET /task-board/watch`: the watch read model: platform, viewer, GitHub status, repositories, issues, pull requests, failures, and claims.
+- `POST /task-board/watch/refresh`: starts a refresh for one repository or for all of them, and answers 202.
+- `POST /task-board/watch/repos`: add, remove, or update one watched repository.
+- `POST /task-board/watch/start`: start one DSH session for an issue or a pull request.
 
 SSE uses a 20 second heartbeat, caps concurrent clients at 20, and closes cleanly on plugin unload.
 
@@ -122,6 +149,29 @@ Cards show the deterministic action, the LM summary, a summary status badge, tod
 
 All colors come from `--dsw-alias-*` theme variables. State is conveyed by text and a glyph, not color alone. Long text is clamped in the card and available in the expanded detail or tooltip. A summary older than the task's latest event shows a stale-basis hint.
 
+## Task Watch
+
+Task Watch reads GitHub through the `gh` CLI only. The plugin stores no credential
+and no GitHub payload. Each repository has its own cache, its own failure state,
+and its own retry. A failed repository keeps the rows it had and never removes
+the rows of a healthy repository.
+
+`gh` calls are serialized with a minimum spacing because parallel GraphQL
+queries trip GitHub's secondary limits. Before a refresh cycle the service reads
+the remaining GraphQL points over REST; a low budget waits for the reset instead
+of burning the account.
+
+The first successful load of a repository records its current issues as seen, so
+auto-claim never releases a backlog. With auto-claim on, a newly opened issue
+starts one session through the Host Session API: `sessionController.create`
+mints the session and `sessionController.prompt` delivers the message. The
+plugin runs no agent loop of its own and contains no merge call. Every
+successful claim is written to the watch store with its repository, issue,
+trigger, and session, and the client lists that audit under the Projects tab.
+
+The claim prompt names the issue or pull request, the repository, the local
+checkout, and the URL, and it forbids merging.
+
 ## DSH interfaces used
 
 - `ctx.sessions.list`, `session/created`, `session/event`, `session/disposed`.
@@ -131,6 +181,8 @@ All colors come from `--dsw-alias-*` theme variables. State is conveyed by text 
 - `ctx.get('connection').requestRejection(req)`.
 - `ctx.llm.prepareCall(config, signal)` and the prepared stream.
 - `ctx.get('agentDefaultModel').currentSelection()` when mounted.
+- `ctx.get('sessionController').create()` and `.prompt()` when a watch claim
+  starts a session; `ctx.get('agents').create()` is the fallback route.
 - Client: `ctx.slots`, `ctx.locale`, `ctx.uiWorkspace.openSession`, `ctx.styles`.
 
 ## Failure behavior
@@ -149,3 +201,9 @@ All colors come from `--dsw-alias-*` theme variables. State is conveyed by text 
 - The routes require the Connection service; a profile without it does not load the plugin.
 - The initial live read uses `session.snapshotEvents()`, which DSH `0.2.2-rc.5` still provides. If a future host removes it, the task is marked `history_unavailable` instead of rendering an empty card.
 - The LM summary is only as good as the bounded facts; low confidence is surfaced rather than hidden.
+- Task Watch reads the last 30 issues and 30 pull requests of a watched
+  repository and refreshes every 3 minutes by default.
+- GitHub's GraphQL budget is shared. A low budget delays the refresh until the
+  reset, so the lists can show a rate-limit state instead of fresh rows.
+- Auto-claim needs an existing local checkout. Without one the start fails with
+  `path-missing` and no session is created.

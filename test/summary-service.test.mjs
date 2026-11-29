@@ -23,14 +23,18 @@ function logger() {
   return { messages, warn: (message) => messages.push(String(message)) }
 }
 
-test('a prepared call receives bounded system and user prompts and returns a parsed summary', async () => {
+test('a prepared call receives a bounded prompt, output budget, and low-effort controls', async () => {
   const { facts, snapshot } = sessionFixture()
   const fake = fakeLlm({ text: TEXT })
   let streamOptions
-  fake.context.llm.prepareCall = (async (config, signal) => {
-    fake.calls.push({ config, signal })
+  fake.context.llm.prepareCall = (async (config, signal, configure) => {
+    const controls = configure(
+      { maxTokens: config.maxTokens },
+      { reasoning: { efforts: [{ id: 'low' }, { id: 'high' }] } },
+    )
+    fake.calls.push({ config: { ...config, ...controls }, signal })
     return {
-      config: { ...config, maxTokens: 600 },
+      config: { ...config, ...controls },
       stream: async function* (options) {
         streamOptions = options
         yield { type: 'text-delta', index: 0, text: TEXT }
@@ -45,11 +49,33 @@ test('a prepared call receives bounded system and user prompts and returns a par
   assert.equal(summary.basedOnEventSeq, snapshot.freshness.lastEventSeq)
   assert.equal(fake.calls[0].config.provider, 'fake')
   assert.equal(fake.calls[0].config.model, 'fake-model')
-  assert.equal(fake.calls[0].config.maxTokens, 600)
+  assert.equal(fake.calls[0].config.maxTokens, LIMITS.summaryMaxOutputTokens)
+  assert.equal(fake.calls[0].config.reasoningEffort, 'low')
+  assert.equal(streamOptions.reasoningEffort, 'low')
+  assert.equal(streamOptions.purpose, 'task-board-summary')
+  assert.equal(streamOptions.sessionId, 'session-alpha')
   assert.ok(streamOptions.system.includes('Use only the facts'))
   const prompt = streamOptions.messages[0].content[0].text
   assert.ok(prompt.includes('Build a task board for every session.'))
   assert.ok(prompt.includes('<facts>'))
+})
+
+test('a route without reasoning metadata receives no reasoning override', async () => {
+  const { facts, snapshot } = sessionFixture()
+  const fake = fakeLlm({ text: TEXT })
+  let configured
+  fake.context.llm.prepareCall = async (config, _signal, configure) => {
+    configured = configure({ maxTokens: config.maxTokens }, {})
+    return {
+      config: { ...config, ...configured },
+      stream: async function* () {
+        yield { type: 'text-delta', index: 0, text: TEXT }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      },
+    }
+  }
+  await createSummaryService({ ctx: fake.context, logger: logger() })({ sessionId: 'session-alpha', snapshot, facts })
+  assert.equal(configured.reasoningEffort, undefined)
 })
 
 test('route selection prefers the session route, then the default, then live routes', () => {
@@ -171,7 +197,7 @@ test('secrets stay out of the prompt and out of the stored summary', async () =>
   let streamOptions
   const fake = fakeLlm()
   fake.context.llm.prepareCall = async (config) => ({
-    config: { ...config, maxTokens: 600 },
+    config: { ...config, maxTokens: config.maxTokens },
     stream: async function* (options) {
       streamOptions = options
       yield { type: 'text-delta', index: 0, text: JSON.stringify({ headline: 'token=pw12345 leaked?', progress: 'ok', currentAction: 'work' }) }

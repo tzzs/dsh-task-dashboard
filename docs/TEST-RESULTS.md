@@ -2,7 +2,7 @@
 
 ## Windows 11 native
 
-Node `v24.19.0`, npm `11.17.0`.
+Node `v24.22.3`, npm `11.17.0`.
 
 ```powershell
 cd E:\workspaces\dsh-task-board
@@ -17,27 +17,24 @@ npm run package:check
 
 Results:
 
-- `npm run typecheck`: 31 files, no syntax errors.
-- `npm test`: `127` tests, `127` passed, `0` failed.
-- `npm run test:client`: `18` tests, `18` passed, `0` failed. The client tests load the shipped `client.js` in a Node VM with a fake module loader, React, fetch, and EventSource.
-- `npm run check`: typecheck plus `127` tests, all passed.
+- `npm run typecheck`: 46 files, no syntax errors.
+- `npm test`: `213` tests, `213` passed, `0` failed.
+- `npm run test:client`: `38` tests, `38` passed, `0` failed. The client tests load the shipped `client.js` in a Node VM with a fake module loader, React, fetch, and EventSource.
+- `npm run check`: typecheck plus `213` tests, all passed.
 - `npm run release:check`: release manifest, lockfile, package metadata, and packed file whitelist are consistent.
 - `npm run package:check`: npm pack contents are clean.
 
 ## WSL Ubuntu 24.04.4 LTS
 
-Kernel `6.18.33.2-microsoft-standard-WSL2`, Node `v24.19.0`, npm `11.17.0`.
+Kernel `6.18.33.2-microsoft-standard-WSL2`, Node `v24.22.3`, npm `11.17.0`.
 
 ```bash
-export PATH="$HOME/node-v24.19.0-linux-x64/bin:$PATH"
+export PATH="$HOME/.local/node-v24.22.3-linux-x64/bin:$HOME/.local/bin:$PATH"
 cd /mnt/e/workspaces/dsh-task-board
-npm ci
-npm run check
-npm run release:check
-npm run package:check
+npm test
 ```
 
-Result: `127` tests, `127` passed, `0` failed. The release and package checks also passed.
+Result: `213` tests, `213` passed, `0` failed.
 
 The first WSL run exposed one test that assumed Windows path semantics for `DSH_HOME`. The product code was correct; the assertion was not portable. The test now resolves the configured path with `node:path` on the host platform. The rerun above is the fixed result.
 
@@ -48,15 +45,24 @@ The first WSL run exposed one test that assumed Windows path semantics for `DSH_
 ## What the suite covers
 
 - Reducer: turn start and end, current tool, todo counts, job registration and settlement in both orders, missing settlement, duplicates, sequence gaps, failures and blocks, cancellation, empty sessions, title fallback, freshness.
-- Summary service: prompt inputs, route fallback, strict JSON, missing fields, invalid JSON, timeout, cancellation, provider errors, incomplete streams, secrets, truncation, confidence.
-- Scheduler: immediate and debounced triggers, one in-flight request per session, dirty re-runs, global concurrency, disposal, cancellation, timeout, status transitions.
+- Summary service: prompt inputs, route fallback, strict JSON, missing fields, invalid JSON, timeout, cancellation, provider errors, incomplete streams, secrets, truncation, confidence, 2000-token output budget, and least-effort reasoning selection.
+- Scheduler: immediate and debounced triggers, active-session refresh, one in-flight request per session, dirty re-runs, minimum interval, failure backoff, manual retry bypass, global concurrency, disposal, cancellation, timeout, status transitions.
 - Store: upsert and patch deltas, separate summary deltas, persisted summary seeding, plugin-record fold, disposal, restore truncation, subagent exclusion, ordering.
 - Persistence: atomic writes, corrupt files, record cap, removal, redaction, environment paths.
 - HTTP and SSE: state, request fence, method checks, body limits, summary validation, snapshot and delta frames, reconnect, client cap, heartbeat, broken-client isolation.
-- Client: five columns, search across all required fields, summary states, old-summary retention, manual retry, open-session wiring, locale parity, theme variables, long text.
+- Client: five columns, custom SVG state and Todo icons with decorative accessibility, search across all required fields, summary states, old-summary retention, manual retry, open-session wiring, locale parity, theme variables, long text.
+- Task Watch parse: issue and PR normalization, check rollups, reviewer states, merge states, closing references, redaction, bounds, and stable gh error codes.
+- Task Watch query: the entity, state, draft, people, label, and free-text grammar, `@me` resolution, and the structured filters for both lists.
+- Task Watch store: atomic writes, corrupt files, repository caps, the seen-issue watermark, and the claim audit.
+- Task Watch gh runner: argument shape, serialized calls with spacing, sequential issue and PR reads, one stable error code, and the GraphQL quota probe.
+- Task Watch service: per-repository cache, failure isolation, retry of one repository, auto-claim baseline, auto-claim on and off, the claim backoff, live-session reuse, the claim audit, and the low-quota gate.
+- Task Watch claim: the Host Session API path with `create` plus `prompt`, the Agent registry fallback with the default model route, and the explicit failures.
+- Task Watch client: query grammar parity, filters, the issue and PR state chains, project aggregates, the board source badge, project filtering, the row renderers, the watch routes, the filters-panel value mapping, and the Host error code on a rejected action.
+- Task Watch regression coverage from the pre-merge review: a store write that lands before init cannot wipe the repository list, enabling auto-claim before the first successful load cannot release the backlog, two concurrent starts share one session, a watermark write failure keeps the fetched rows, a failed repository save is reported, a prompt failure keeps its session in the audit, and the timed refresh is cleared on dispose.
 - Host: route registration, live session ingest, event forwarding, archive events, cleanup.
 - Release metadata: package scope, lockfile, bundle patch, and client id stay on `@tanzz`.
 - Regression coverage for the pre-merge review: JSON-quoted, Basic, CLI, and AWS-style secrets; cancelled summary terminal status; disposed mid-turn; archive state; summary record sequence guard; resolved last-error clearing; manual regeneration; stale-summary hint; refresh-vs-SSE merge; SSE buffer cap; truncated-prefix title and goal.
+- Regression coverage for the summary failure fix: 14 real failures all ended in `parse` with `finishKind: max-tokens`; the suite now pins the 2000-token budget, least-effort selection, 20 second active refresh interval, 60 second failure backoff, and manual retry bypass.
 
 ## Not automated
 

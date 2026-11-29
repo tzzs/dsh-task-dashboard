@@ -21,8 +21,11 @@ function harness(overrides = {}) {
     onError: overrides.onError ?? ((sessionId, code) => errors.push([sessionId, code])),
     setTimeout: clock.setTimeout,
     clearTimeout: clock.clearTimeout,
+    now: clock.now,
     debounceMs: 1_000,
     eventThreshold: 6,
+    minIntervalMs: 0,
+    failureBackoffMs: 0,
     maxConcurrent: 2,
     timeoutMs: 5_000,
     ...overrides.options,
@@ -60,6 +63,81 @@ test('ordinary events wait for the debounce window or the event threshold', asyn
   for (let index = 0; index < 6; index += 1) second.scheduler.note('b', ordinary)
   await flush()
   assert.deepEqual(second.calls, ['b'])
+})
+
+test('automatic refreshes respect the minimum interval and still update active work', async () => {
+  const pending = [deferred(), deferred()]
+  const calls = []
+  const { scheduler, clock } = harness({
+    options: { minIntervalMs: 20_000 },
+    summarize: async () => {
+      calls.push(true)
+      return pending[calls.length - 1].promise
+    },
+  })
+  scheduler.note('a', important)
+  await flush()
+  assert.equal(calls.length, 1)
+  scheduler.note('a', important)
+  pending[0].resolve({ headline: 'first' })
+  await flush()
+  assert.equal(calls.length, 1)
+  clock.advance(19_999)
+  await flush()
+  assert.equal(calls.length, 1)
+  clock.advance(1)
+  await flush()
+  assert.equal(calls.length, 2)
+  pending[1].resolve({ headline: 'second' })
+  await flush()
+  scheduler.dispose()
+})
+
+test('failed summaries back off before another automatic attempt', async () => {
+  const calls = []
+  const { scheduler, clock, statuses } = harness({
+    options: { minIntervalMs: 20_000, failureBackoffMs: 60_000 },
+    summarize: async () => {
+      calls.push(true)
+      if (calls.length === 1) throw Object.assign(new Error('parse'), { code: 'invalid_json' })
+      return { headline: 'recovered' }
+    },
+  })
+  scheduler.note('a', important)
+  await flush()
+  assert.equal(calls.length, 1)
+  assert.deepEqual(statuses.at(-1), ['a', 'failed'])
+  scheduler.note('a', important)
+  await flush()
+  assert.equal(calls.length, 1)
+  clock.advance(59_999)
+  await flush()
+  assert.equal(calls.length, 1)
+  clock.advance(1)
+  await flush()
+  assert.equal(calls.length, 2)
+  assert.equal(scheduler.statusOf('a'), 'ready')
+  scheduler.dispose()
+})
+
+test('a manual retry bypasses the failure backoff', async () => {
+  const calls = []
+  const { scheduler } = harness({
+    options: { failureBackoffMs: 60_000 },
+    summarize: async () => {
+      calls.push(true)
+      if (calls.length === 1) throw Object.assign(new Error('parse'), { code: 'invalid_json' })
+      return { headline: 'recovered' }
+    },
+  })
+  scheduler.note('a', important)
+  await flush()
+  assert.equal(calls.length, 1)
+  assert.equal(scheduler.request('a', { manual: true }), 'queued')
+  await flush()
+  assert.equal(calls.length, 2)
+  assert.equal(scheduler.statusOf('a'), 'ready')
+  scheduler.dispose()
 })
 
 test('one session never overlaps requests, and a dirty flag starts a second pass', async () => {

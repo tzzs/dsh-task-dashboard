@@ -17,6 +17,7 @@ v0.1 的核心是 LM 语义摘要。确定性动作行说明刚刚发生了什�
 ## 功能
 
 - 五列看板：执行中、需要关注、后台执行、可继续、已结束。
+- 一套自绘 SVG 状态图标，统一用于头部、列标题、卡片徽标和 Todo 状态，形状本身也能区分状态。
 - 正确处理 `turn/end` 与 `job/settled` 的先后。turn 结束不等于 Job 结束。缺失 settlement 的 Job 显示为不完整，绝不推断为完成。
 - Todo 完成数和当前进行中的 Todo。
 - 当前工具和最近工具，参数与结果都截断并脱敏。
@@ -24,6 +25,11 @@ v0.1 的核心是 LM 语义摘要。确定性动作行说明刚刚发生了什�
 - 摘要合并、去重、dirty 重跑、超时、取消、失败保留、手动重新生成。
 - 搜索标题、路径、Session ID、摘要、Todo、工具和 Job。
 - SSE 实时更新，支持重连和心跳。
+- 看板视图 + 列表视图。列表行包含状态点、标题、来源徽标（会话 / GitHub #n）、一行摘要、状态和更新时间。
+- 任务监听：Issues / PRs / Projects 三个列表，读取监听中的 GitHub 仓库。
+- 同一行同时显示 Issue 状态、PR 状态（含检查结果）和对应 DSH 会话的任务状态。
+- 类 GitHub 查询语法：`is:issue`、`is:pr`、`is:open`、`is:closed`、`is:merged`、`is:draft`、`author:`、`label:`、`assignee:`、`review:` 以及自由文本。
+- 按仓库开启的自动认领，默认关闭，每次认领都有审计记录。
 - 中文和英文界面。
 - 不修改 DSH 核心。插件只读会话事件，不写会话日志。
 
@@ -69,6 +75,28 @@ dsh --profile web --port 0
 
 搜索框匹配 Session 标题、项目路径、Session ID、摘要内容、Todo 内容、工具名和 Job 标签。顶部连接状态显示 SSE 是否在线。摘要失败时保留上一份摘要并显示重试。摘要可用时提供手动重新生成。
 
+### 任务监听
+
+在顶栏切换到「任务监听」模块。下面有三个列表：`Issues`、`PRs`、`Projects`。
+
+在顶栏的项目选择器，或 `Projects` 页签里添加监听仓库。仓库写成 `owner/name`，并填上本地检出路径，Start 出来的会话就会在该目录里运行。
+
+| 列表 | 展示内容 |
+| --- | --- |
+| Issues | ID、标题与上下文、Issue 状态、关联的 PR、DSH 任务状态、更新时间，以及行内 Start。 |
+| PRs | ID、标题与上下文、审查人、检查结果、可合并状态、DSH 任务状态、更新时间，以及 Start 菜单。 |
+| Projects | 仓库、Issue 数、PR 数、运行中任务、连接状态，以及自动认领开关。 |
+
+`Filters` 弹层放结构化筛选，查询框支持 `is:issue`、`is:pr`、`is:open`、`is:closed`、`is:merged`、`is:draft`、`author:`、`label:`、`assignee:`、`review:` 和自由文本。Start 通过 DSH 自带的 Session API 开会话，因此走的是正常的 agent 循环，使用 profile 的模型和权限。
+
+某个仓库加载失败不会影响其它仓库的数据。列表上方的提示条会显示「N of M projects failed to load」，并只重试失败的仓库。
+
+### 自动认领
+
+自动认领默认关闭，在 `Projects` 页签里按仓库切换。开启后，新出现的 Issue 会自动创建一个 DSH 会话。仓库第一次加载会记录当时的 Issue 列表，所以打开开关不会把历史存量一次性放出去。每次自动认领都会写进 `<DSH_HOME>/task-board/watch.json`，并在 `Projects` 页签下列出仓库、Issue、触发方式和会话 ID。
+
+插件不会做任何 merge，认领提示里也明确要求会话不要 merge。
+
 ### 配置 LM 摘要
 
 任务看板不需要新的 API Key，也不引入独立模型服务。它使用 DSH profile 里已有的模型能力：
@@ -89,10 +117,12 @@ Host 把每个会话归约成有界事实，然后调用 `ctx.llm.prepareCall`�
 
 - 立即触发：turn 开始、turn 结束、改变完成数或进行中数量的 Todo 变化、Job 注册、Job 结束、工具报错。
 - 合并触发：6 个普通关键事件，或 25 秒没有更新。
+- 执行中的会话会沿同一路径持续刷新，因此运行中的卡片会保持当前。
 - 同一会话最多一个请求。新事件到达时标记 dirty。新摘要生成期间旧摘要继续显示。
 - 全局最多两个摘要并发。插件卸载会取消请求并清理定时器。
+- 自动摘要成功后至少等待 20 秒才进行下一次；失败后等待 60 秒。手动重试不受这两个延迟限制。
 
-模型失败时保留上一份摘要，卡片显示重试。模型内部错误不会出现在 UI。
+摘要请求的输出上限为 2000 token。如果模型声明了推理档位，摘要会选择最低档，给 JSON 留出完成空间。模型失败时保留上一份摘要，卡片显示重试。模型内部错误不会出现在 UI。
 
 ## 数据与安全
 
@@ -146,6 +176,7 @@ npm run package:check  # npm pack 的实际内容
 
 - [架构](https://github.com/tzzs/dsh-task-board/blob/main/docs/ARCHITECTURE.md)
 - [事件与接口契约](https://github.com/tzzs/dsh-task-board/blob/main/docs/EVENT-CONTRACT.md)
+- [任务监听规格](https://github.com/tzzs/dsh-task-board/blob/main/docs/WATCH-SPEC.md)
 - [真机验收](https://github.com/tzzs/dsh-task-board/blob/main/docs/MANUAL-ACCEPTANCE.md)
 - [测试结果](https://github.com/tzzs/dsh-task-board/blob/main/docs/TEST-RESULTS.md)
 
@@ -157,6 +188,9 @@ npm run package:check  # npm pack 的实际内容
 - 归档会话通过工作区归档集合和归档事件进入已结束。
 - 摘要质量取决于有界事实。信息不足时会降低 confidence，而不是编造。
 - 路由依赖 DSH Connection 服务；缺少该服务的 profile 不会加载插件。
+- 任务监听每个仓库读取最近 30 个 Issue 和 30 个 PR，默认每 3 分钟刷新一次。
+- GitHub 的 GraphQL 调用有共享额度。插件在刷新前先读剩余额度，额度不足时等重置，而不是把账号打到二级限流。
+- 自动认领要求本地目录存在；目录不存在时报 `path-missing`，不会创建会话。
 
 ## 许可
 

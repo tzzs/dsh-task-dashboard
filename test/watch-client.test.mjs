@@ -1,0 +1,434 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { loadClient } from './helpers.mjs'
+
+const api = await loadClient()
+const {
+  zh, en, translate, parseWatchQuery, tokenizeQuery, queryTabFor, activeFilterCount,
+  filterWatchIssues, filterWatchPrs, matchesIssueQuery, matchesPrQuery, ISSUE_FILTER_DEFAULTS,
+  PR_FILTER_DEFAULTS, latestClaims, claimForTarget, claimForSession, issueChain, prChain,
+  taskStateValue, projectRunningCount, projectRows, visibleBoardTasks, boardSource,
+  boardRows, visibleRepos, repoMatchesSearch, selectionLabel, toggleRepoSelection,
+  createClientApi, IssueRow, PrRow, ProjectRow, BoardList, Reviewers, ChecksChip,
+  MergeChip, TaskStateChip, WATCH_ROUTE, WATCH_REFRESH_ROUTE, WATCH_REPOS_ROUTE, WATCH_START_ROUTE,
+} = api
+
+const t = (key, params) => translate(zh, key, params)
+
+function issue(overrides = {}) {
+  return {
+    id: 'tzzs/demo#2', repoId: 'tzzs/demo', number: 2, title: 'Add PR comment export',
+    state: 'open', author: 'tzzs', labels: ['enhancement'], assignees: ['tzzs'],
+    updatedAt: 10_000, url: 'https://github.com/tzzs/demo/issues/2', repo: { id: 'tzzs/demo', name: 'demo' },
+    ...overrides,
+  }
+}
+
+function pr(overrides = {}) {
+  return {
+    id: 'tzzs/demo#12', repoId: 'tzzs/demo', number: 12, title: 'Draw status icons',
+    state: 'open', isDraft: false, author: 'tzzs', labels: ['client'], assignees: [],
+    reviewers: [{ login: 'reviewer-a', state: 'approved' }, { login: 'reviewer-b', state: 'pending' }],
+    checks: { status: 'success', total: 8, passing: 8, failing: 0, pending: 0, skipped: 0 },
+    merge: { state: 'ready' }, linkedIssues: [2], updatedAt: 20_000,
+    url: 'https://github.com/tzzs/demo/pull/12', repo: { id: 'tzzs/demo', name: 'demo' },
+    ...overrides,
+  }
+}
+
+function claim(overrides = {}) {
+  return {
+    repoId: 'tzzs/demo', kind: 'issue', number: 2, sessionId: 'session-a',
+    trigger: 'auto', title: 'Add PR comment export', at: 5_000, ...overrides,
+  }
+}
+
+function task(overrides = {}) {
+  return {
+    sessionId: 'session-a', title: 'Work on issue 2', state: 'running', projectPath: 'E:\\workspaces\\demo',
+    semanticSummary: { headline: 'Implementing the export' }, deterministicSummary: 'tool bash running',
+    lastActiveAt: 9_000, ...overrides,
+  }
+}
+
+test('the client query grammar mirrors the host grammar', () => {
+  assert.deepEqual(Array.from(tokenizeQuery('label:"two words" is:pr')), ['label:two words', 'is:pr'])
+  const parsed = parseWatchQuery('is:issue is:open author:@me label:"good first issue" crash', { login: 'TZZS' })
+  assert.equal(parsed.type, 'issue')
+  assert.equal(parsed.state, 'open')
+  assert.deepEqual(Array.from(parsed.author), ['tzzs'])
+  assert.deepEqual(Array.from(parsed.label), ['good first issue'])
+  assert.deepEqual(Array.from(parsed.text), ['crash'])
+  assert.equal(queryTabFor('is:pr is:merged'), 'prs')
+  assert.equal(queryTabFor('is:issue'), 'issues')
+  assert.equal(queryTabFor('plain words'), null)
+  assert.equal(queryTabFor('review:@me'), 'prs')
+})
+
+test('client issue and PR filters match the host behaviour', () => {
+  const issues = [issue({ number: 1 }), issue({ number: 2, state: 'closed' })]
+  assert.deepEqual(filterWatchIssues(issues, { viewer: 'tzzs' }).map((row) => row.number), [1])
+  assert.deepEqual(filterWatchIssues(issues, { filters: { state: 'any' } }).map((row) => row.number), [1, 2])
+  assert.deepEqual(filterWatchIssues(issues, { viewer: 'nobody', filters: { state: 'any', preset: 'assigned' } }), [])
+  assert.deepEqual(filterWatchIssues(issues, {
+    viewer: 'tzzs', filters: { state: 'any', preset: 'assigned' },
+  }).map((row) => row.number), [1])
+  assert.equal(activeFilterCount({ ...ISSUE_FILTER_DEFAULTS, state: 'closed' }, ISSUE_FILTER_DEFAULTS), 1)
+  assert.equal(activeFilterCount({ ...ISSUE_FILTER_DEFAULTS, author: 'x' }, ISSUE_FILTER_DEFAULTS), 1)
+  assert.equal(activeFilterCount(ISSUE_FILTER_DEFAULTS, ISSUE_FILTER_DEFAULTS), 0)
+
+  const prs = [pr({ number: 1 }), pr({ number: 2, state: 'merged' }), pr({ number: 3, isDraft: true })]
+  assert.deepEqual(filterWatchPrs(prs, { viewer: 'tzzs' }).map((row) => row.number), [1, 3])
+  assert.deepEqual(filterWatchPrs(prs, { filters: { status: 'merged' } }).map((row) => row.number), [2])
+  assert.deepEqual(filterWatchPrs(prs, { filters: { status: 'all', draftOnly: true } }).map((row) => row.number), [3])
+  assert.deepEqual(filterWatchPrs(prs, {
+    viewer: 'reviewer-b', filters: { status: 'all', show: 'review' },
+  }).map((row) => row.number), [1, 2, 3])
+  assert.equal(activeFilterCount({ ...PR_FILTER_DEFAULTS, draftOnly: true }, PR_FILTER_DEFAULTS), 1)
+  assert.deepEqual(filterWatchPrs(prs, { filters: { status: 'all' }, query: 'is:merged' }).map((row) => row.number), [2])
+})
+
+test('the issue chain joins issue state, linked PR state, and the DSH task state', () => {
+  const tasks = [task({ state: 'running' })]
+  const chain = issueChain(issue(), [pr({ state: 'merged', checks: { status: 'success', total: 3, passing: 3 } })], [claim()], tasks)
+  assert.equal(chain.issue, 'open')
+  assert.equal(chain.pr.state, 'merged')
+  assert.equal(chain.pr.checks.status, 'success')
+  assert.equal(chain.state, 'running')
+  assert.equal(chain.task.sessionId, 'session-a')
+
+  const noPr = issueChain(issue(), [], [], [])
+  assert.equal(noPr.pr, null)
+  assert.equal(noPr.task, null)
+  assert.equal(noPr.state, null)
+
+  const mergedWins = issueChain(issue(), [
+    pr({ number: 1, state: 'open', updatedAt: 30_000 }),
+    pr({ number: 2, state: 'merged', updatedAt: 20_000 }),
+  ], [], [])
+  assert.equal(mergedWins.pr.state, 'merged')
+})
+
+test('the PR chain joins the linked issue and the PR task state', () => {
+  const tasks = [task({ state: 'background', sessionId: 'session-b' })]
+  const chain = prChain(pr(), [issue({ state: 'closed', number: 2 })],
+    [claim({ kind: 'pr', number: 12, sessionId: 'session-b' })], tasks)
+  assert.equal(chain.pr.state, 'open')
+  assert.equal(chain.issue.number, 2)
+  assert.equal(chain.state, 'background')
+  assert.equal(chain.task.sessionId, 'session-b')
+
+  const loose = prChain(pr({ linkedIssues: [] }), [], [], [])
+  assert.equal(loose.issue, null)
+  assert.equal(loose.task, null)
+})
+
+test('claims resolve per target and per session, newest first', () => {
+  const claims = [
+    claim({ sessionId: 'session-new', at: 9_000 }),
+    claim({ sessionId: 'session-old', at: 1_000 }),
+    claim({ kind: 'pr', number: 12, sessionId: 'session-pr', at: 8_000 }),
+  ]
+  assert.equal(latestClaims(claims).size, 2)
+  assert.equal(claimForTarget(claims, 'tzzs/demo', 'issue', 2).sessionId, 'session-new')
+  assert.equal(claimForTarget(claims, 'tzzs/demo', 'pr', 12).sessionId, 'session-pr')
+  assert.equal(claimForSession(claims, 'session-old').sessionId, 'session-old')
+  assert.equal(claimForSession(claims, 'missing'), null)
+  assert.equal(taskStateValue(null), null)
+  assert.equal(taskStateValue(task({ state: 'mystery' })), 'continuable')
+})
+
+test('project rows count only the latest claim per target and only live tasks', () => {
+  const claims = [
+    claim({ sessionId: 'session-running', kind: 'issue', number: 2, at: 9_000 }),
+    claim({ sessionId: 'session-ended', kind: 'issue', number: 2, at: 1_000 }),
+    claim({ sessionId: 'session-bg', kind: 'pr', number: 12, at: 8_000 }),
+    claim({ sessionId: 'session-ended', kind: 'pr', number: 13, at: 7_000 }),
+  ]
+  const tasks = [
+    task({ sessionId: 'session-running', state: 'running' }),
+    task({ sessionId: 'session-bg', state: 'background' }),
+    task({ sessionId: 'session-ended', state: 'ended' }),
+  ]
+  assert.equal(projectRunningCount('tzzs/demo', claims, tasks), 2)
+  const rows = projectRows([{
+    id: 'tzzs/demo', name: 'demo', counts: { issues: 5, openIssues: 2, prs: 3, openPrs: 1 },
+  }], claims, tasks)
+  assert.deepEqual(JSON.parse(JSON.stringify(rows[0])), {
+    repo: { id: 'tzzs/demo', name: 'demo', counts: { issues: 5, openIssues: 2, prs: 3, openPrs: 1 } },
+    running: 2, issuesOpen: 2, issuesTotal: 5, prsOpen: 1, prsTotal: 3,
+  })
+})
+
+test('the board joins GitHub links and project paths, with a path boundary', () => {
+  const repos = [
+    { id: 'tzzs/demo', path: 'E:\\workspaces\\demo' },
+    { id: 'tzzs/other', path: '/home/me/other' },
+  ]
+  const linked = task({ sessionId: 'session-linked', projectPath: 'E:\\elsewhere' })
+  const byPath = task({ sessionId: 'session-path', projectPath: 'E:\\workspaces\\demo\\sub' })
+  const boundary = task({ sessionId: 'session-boundary', projectPath: 'E:\\workspaces\\demo-extra' })
+  const other = task({ sessionId: 'session-other', projectPath: 'E:\\misc' })
+  const claims = [claim({ repoId: 'tzzs/demo', sessionId: 'session-linked' })]
+  assert.equal(visibleBoardTasks([linked, byPath, boundary, other], null, repos, claims).length, 4)
+  assert.deepEqual(
+    visibleBoardTasks([linked, byPath, boundary, other], new Set(['tzzs/demo']), repos, claims)
+      .map((item) => item.sessionId),
+    ['session-linked', 'session-path'],
+  )
+  assert.equal(visibleRepos(repos, new Set(['tzzs/other'])).length, 1)
+  assert.equal(visibleRepos(repos, null).length, 2)
+  assert.equal(repoMatchesSearch(repos[0], 'demo'), true)
+  assert.equal(repoMatchesSearch(repos[0], 'missing'), false)
+  assert.equal(selectionLabel(null, repos, t), '全部项目')
+  assert.equal(selectionLabel(new Set(['tzzs/demo']), repos, t), '1 个项目')
+  assert.equal(selectionLabel(new Set(), repos, t), '0 个项目')
+  assert.deepEqual([...toggleRepoSelection(null, repos, 'tzzs/demo')], ['tzzs/other'])
+  assert.deepEqual([...toggleRepoSelection(new Set(['tzzs/demo']), repos, 'tzzs/other')].sort(), ['tzzs/demo', 'tzzs/other'])
+
+  const rows = boardRows([linked, other], claims, null, repos, '')
+  assert.equal(rows.length, 2)
+  const linkedSource = boardSource(linked, claims)
+  assert.equal(linkedSource.kind, 'github')
+  assert.equal(linkedSource.number, 2)
+  assert.equal(linkedSource.target, 'issue')
+  assert.equal(linkedSource.repoId, 'tzzs/demo')
+  assert.equal(boardSource(other, claims).kind, 'session')
+  assert.equal(rows.find((row) => row.task.sessionId === 'session-linked').source.kind, 'github')
+  assert.equal(rows[0].summary, 'Implementing the export')
+})
+
+function walk(node, result = []) {
+  if (node === null || node === undefined) return result
+  if (Array.isArray(node)) {
+    for (const child of node) walk(child, result)
+    return result
+  }
+  if (typeof node === 'object' && node.type !== undefined) {
+    result.push(node)
+    if (typeof node.type === 'function') walk(node.type(node.props), result)
+    else walk(node.children, result)
+  }
+  return result
+}
+
+function strings(node, result = []) {
+  if (typeof node === 'string') result.push(node)
+  else if (typeof node === 'number') result.push(String(node))
+  else if (Array.isArray(node)) for (const child of node) strings(child, result)
+  else if (node !== null && typeof node === 'object' && node.type !== undefined) {
+    if (typeof node.type === 'function') strings(node.type(node.props), result)
+    else strings(node.children, result)
+  }
+  return result
+}
+
+test('an issue row shows Issue, PR, and task state with an inline Start', () => {
+  let started = 0
+  const tree = IssueRow({
+    issue: issue(), repo: { id: 'tzzs/demo', name: 'demo' },
+    chain: issueChain(issue(), [pr()], [], []), t,
+    onStart: () => { started += 1; },
+    onOpenSession: () => {},
+  })
+  const text = strings(tree).join(' | ')
+  assert.match(text, /Add PR comment export/)
+  assert.match(text, /#2/)
+  assert.match(text, /Open/)
+  assert.match(text, /通过/)
+  assert.match(text, /Start/)
+  const start = walk(tree).find((node) => node.type === 'button' && strings(node.children).join('').includes('Start'))
+  start.props.onClick()
+  assert.equal(started, 1)
+})
+
+test('a live issue task replaces Start with an open-session action', () => {
+  let opened = 0
+  const tree = IssueRow({
+    issue: issue(), repo: { id: 'tzzs/demo', name: 'demo' },
+    chain: issueChain(issue(), [], [claim()], [task({ state: 'running' })]), t,
+    onStart: () => {},
+    onOpenSession: () => { opened += 1; },
+  })
+  const text = strings(tree).join(' | ')
+  assert.match(text, /执行中/)
+  assert.match(text, /打开会话/)
+  const button = walk(tree).find((node) => node.type === 'button' && strings(node.children).join('').includes('打开会话'))
+  button.props.onClick()
+  assert.equal(opened, 1)
+})
+
+test('a PR row shows reviewers, checks, merge, linked issue, and the Start menu', () => {
+  let mode = null
+  const tree = PrRow({
+    pr: pr(), repo: { id: 'tzzs/demo', name: 'demo' },
+    chain: prChain(pr(), [issue()], [], []), t,
+    menuOpen: true, onToggleMenu: () => {},
+    onStart: (value) => { mode = value; }, onOpenSession: () => {},
+  })
+  const text = strings(tree).join(' | ')
+  assert.match(text, /Draw status icons/)
+  assert.match(text, /RE|RV|reviewer/i)
+  assert.match(text, /通过/)
+  assert.match(text, /可合并/)
+  assert.match(text, /Issue #2/)
+  assert.match(text, /审查 PR/)
+  const review = walk(tree).find((node) => node.type === 'button' && strings(node.children).join('').includes('审查 PR'))
+  review.props.onClick()
+  assert.equal(mode, 'review')
+})
+
+test('project rows show counts, running tasks, connection errors, and auto-claim', () => {
+  let retried = 0
+  let toggled = 0
+  const row = {
+    repo: {
+      id: 'tzzs/demo', name: 'demo', path: 'E:\\workspaces\\demo', autoClaim: false,
+      connection: 'error', error: 'gh-auth', platform: 'win32', counts: { issues: 2, openIssues: 1, prs: 1, openPrs: 1 },
+    },
+    running: 1, issuesOpen: 1, issuesTotal: 2, prsOpen: 1, prsTotal: 1,
+  }
+  const tree = ProjectRow({
+    row, t, confirming: false,
+    onToggleAutoClaim: () => { toggled += 1; },
+    onRemove: () => {},
+    onRetry: () => { retried += 1; },
+  })
+  const text = strings(tree).join('')
+  assert.match(text, /demo/)
+  assert.match(text, /1 \/ 2/)
+  assert.match(text, /未连接/)
+  assert.match(text, /gh 未登录/)
+  const retry = walk(tree).find((node) => node.type === 'button' && strings(node.children).join('').includes('重试'))
+  retry.props.onClick()
+  assert.equal(retried, 1)
+  const toggle = walk(tree).find((node) => node.type === 'button' && node.props.className === 'tb-toggle')
+  toggle.props.onClick()
+  assert.equal(toggled, 1)
+})
+
+test('board list rows expose source, summary, state, and open the session', () => {
+  let opened = null
+  const rows = boardRows([task({ sessionId: 'session-2', title: 'Beta', semanticSummary: null })],
+    [], null, [], '')
+  const tree = BoardList({
+    rows: [
+      ...rows,
+      ...boardRows([task({ sessionId: 'session-1', title: 'Alpha' })], [], null, [], ''),
+    ],
+    t,
+    onOpen: (sessionId) => { opened = sessionId; },
+  })
+  const text = strings(tree).join(' | ')
+  assert.match(text, /Alpha/)
+  assert.match(text, /Beta/)
+  assert.match(text, /会话/)
+  assert.match(text, /执行中/)
+  const button = walk(tree).find((node) => node.type === 'button' && strings(node.children).join('').includes('Alpha'))
+  button.props.onClick()
+  assert.equal(opened, 'session-1')
+})
+
+test('task, checks, merge, and reviewer chips degrade without data', () => {
+  assert.deepEqual(strings(TaskStateChip({ task: null, t })).join(''), '—')
+  assert.match(strings(ChecksChip({ checks: { status: 'none', total: 0 }, t })).join(' '), /无检查/)
+  assert.match(strings(MergeChip({ merge: { state: 'conflict' }, t })).join(' '), /有冲突/)
+  assert.match(strings(Reviewers({ reviewers: [], t })).join(' '), /无人审查/)
+  const reviewers = strings(Reviewers({
+    reviewers: [{ login: 'alice', state: 'approved' }, { login: 'bob', state: 'pending' }], t,
+  })).join(' ')
+  assert.match(reviewers, /AL/)
+  assert.match(reviewers, /BO/)
+})
+
+test('the watch API hits the four exact routes with JSON bodies', async () => {
+  const calls = []
+  const client = createClientApi(async (url, options) => {
+    calls.push({ url, options })
+    if (url === WATCH_ROUTE) {
+      return { ok: true, status: 200, json: async () => ({ ok: true, repos: [] }) }
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true }) }
+  })
+  assert.deepEqual(await client.watch(), { ok: true, repos: [] })
+  await client.requestWatchRefresh('tzzs/demo')
+  await client.updateWatchRepo({ action: 'remove', repoId: 'tzzs/demo' })
+  await client.startWatchTask({ repoId: 'tzzs/demo', kind: 'issue', number: 2, mode: 'work' })
+  assert.deepEqual(calls.map((call) => call.url), [
+    WATCH_ROUTE, WATCH_REFRESH_ROUTE, WATCH_REPOS_ROUTE, WATCH_START_ROUTE,
+  ])
+  assert.deepEqual(JSON.parse(calls[1].options.body), { repoId: 'tzzs/demo' })
+  assert.deepEqual(JSON.parse(calls[2].options.body), { action: 'remove', repoId: 'tzzs/demo' })
+  assert.deepEqual(JSON.parse(calls[3].options.body), {
+    repoId: 'tzzs/demo', kind: 'issue', number: 2, mode: 'work',
+  })
+  assert.equal(calls[3].options.credentials, 'same-origin')
+})
+
+test('the page shell renders the module switch, project picker, and board tools', () => {
+  const { TaskBoardPage } = api
+  const tree = TaskBoardPage({ t, openSession: () => {} })
+  const text = strings(tree).join(' | ')
+  assert.match(text, /任务看板/)
+  assert.match(text, /任务监听/)
+  assert.match(text, /全部项目/)
+  assert.match(text, /GitHub · 检查中/)
+  assert.match(text, /看板/)
+  assert.match(text, /列表/)
+})
+
+test('every new watch string exists in both dictionaries', () => {
+  const required = [
+    'module.watch', 'project.all', 'project.add', 'watch.tab.issues', 'watch.tab.prs',
+    'watch.tab.projects', 'watch.filters', 'watch.query.placeholder', 'watch.failed',
+    'watch.empty.issues', 'watch.empty.prs', 'watch.empty.projects', 'watch.column.id',
+    'watch.column.reviewers', 'watch.column.checks', 'watch.column.merge', 'watch.column.project',
+    'watch.issue.open', 'watch.issue.closed', 'watch.pr.none', 'watch.pr.merged',
+    'watch.checks.success', 'watch.checks.failure', 'watch.merge.ready', 'watch.review.none',
+    'watch.audit.title', 'watch.filter.state', 'watch.filter.status', 'watch.add.added',
+    'watch.failure.gh-auth', 'board.list.aria', 'board.sourceAria',
+  ]
+  for (const key of required) {
+    assert.equal(typeof zh[key], 'string', `zh:${key}`)
+    assert.equal(typeof en[key], 'string', `en:${key}`)
+  }
+  assert.equal(zh['watch.failed'], '{failed} of {total} projects failed to load')
+  assert.equal(en['watch.failed'], '{failed} of {total} projects failed to load')
+})
+
+test('the PR filters panel emits the show value the filter understands', () => {
+  const { FiltersPanel } = api
+  let next = null
+  const tree = FiltersPanel({
+    tab: 'prs',
+    filters: { ...PR_FILTER_DEFAULTS },
+    onChange: (value) => { next = value },
+    onClear: () => {},
+    onClose: () => {},
+    t,
+  })
+  const select = walk(tree).find((node) => node.type === 'select' && node.props['aria-label'] === 'Show')
+  assert.ok(select)
+  select.props.onChange({ target: { value: 'review' } })
+  assert.equal(next.show, 'review')
+  const prs = [
+    pr({ number: 1, reviewers: [{ login: 'viewer', state: 'pending' }] }),
+    pr({ number: 2, reviewers: [{ login: 'someone', state: 'approved' }] }),
+  ]
+  assert.deepEqual(
+    filterWatchPrs(prs, { viewer: 'viewer', filters: { status: 'all', show: next.show } }).map((row) => row.number),
+    [1],
+  )
+})
+
+test('the watch API keeps the Host error code on a rejected action', async () => {
+  const client = createClientApi(async () => ({
+    ok: false,
+    status: 409,
+    json: async () => ({ ok: false, error: { code: 'path-missing' } }),
+  }))
+  await assert.rejects(
+    () => client.startWatchTask({ repoId: 'tzzs/demo', kind: 'issue', number: 2, mode: 'work' }),
+    (error) => error.code === 'path-missing' && error.status === 409,
+  )
+})

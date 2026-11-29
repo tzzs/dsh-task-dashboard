@@ -17,6 +17,7 @@ The core of v0.1 is the LM semantic summary. A deterministic action line tells y
 ## Features
 
 - Five columns: Running, Needs attention, Background, Ready to continue, Ended.
+- One custom SVG icon family for state, column, card, and Todo status cues, so shape carries meaning beside color.
 - Correct `turn/end` and `job/settled` ordering. A turn ending does not settle a job. A missing settlement is shown as incomplete, never inferred as complete.
 - Todo counts and the current in-progress todo.
 - Current and last tool, bounded and redacted.
@@ -24,6 +25,16 @@ The core of v0.1 is the LM semantic summary. A deterministic action line tells y
 - Summary batching, deduplication, dirty re-runs, timeout, cancellation, failure retention, and manual regeneration.
 - Search across title, path, session id, summary text, todos, tools, and jobs.
 - Live SSE updates with reconnect and heartbeat.
+- A board view and a list view. The list row carries a state dot, the title, the
+  source badge (session or GitHub number), a one-line summary, the state, and the
+  update time.
+- Task Watch: Issues, PRs, and Projects lists over watched GitHub repositories.
+- One row shows the issue state, the pull request state with its checks, and the
+  DSH task state of the session started for it.
+- GitHub-like query syntax: `is:issue`, `is:pr`, `is:open`, `is:closed`,
+  `is:merged`, `is:draft`, `author:`, `label:`, `assignee:`, `review:`, and free
+  text.
+- Per-repository auto-claim for new issues, off by default, audited per claim.
 - Chinese and English UI.
 - No DSH core changes. The plugin reads session events and never writes them.
 
@@ -69,6 +80,43 @@ Each card shows the session title, project path, agent, state and reason, turn a
 
 Use the search box to match a session title, project path, session id, summary text, todo content, tool name, or job label. The connection indicator shows the live SSE state. A failed summary keeps the previous text and offers a retry. A ready summary offers manual regeneration.
 
+### Task Watch
+
+Switch the module in the top bar to `Task Watch` / `任务监听`. The module has
+three lists: `Issues`, `PRs`, and `Projects`.
+
+Watch a repository from the project picker in the top bar, or from the `Projects`
+tab. A watched repository needs an `owner/name` pair and the local checkout
+path, so a started task runs in the right directory.
+
+| List | What it shows |
+| --- | --- |
+| Issues | ID, title and context, issue state, the pull request that closes it, the DSH task state, the update time, and a `Start` action. |
+| PRs | ID, title and context, reviewers, checks, merge state, the DSH task state, the update time, and a `Start` menu. |
+| Projects | Repository, issue and PR counts, running tasks, connection state, and the auto-claim switch. |
+
+The `Filters` popover holds the structured filters, and the query box understands
+`is:issue`, `is:pr`, `is:open`, `is:closed`, `is:merged`, `is:draft`,
+`author:`, `label:`, `assignee:`, `review:`, and free text. `Start` opens one
+DSH session through the Host Session API, so the session runs the normal agent
+loop with the profile's model and permissions.
+
+A repository that fails to load never hides the rows of a healthy repository. The
+banner above the list reports `N of M projects failed to load` and retries the
+failed repositories only.
+
+### Auto-claim
+
+Auto-claim is off by default and switched per repository in the `Projects` tab.
+When it is on, a newly opened issue starts one DSH session automatically. The
+first load of a repository records its current issues, so enabling the switch
+never releases a backlog. Every automated start is recorded in
+`<DSH_HOME>/task-board/watch.json` and listed under the `Projects` tab with its
+repository, issue, trigger, and session.
+
+The plugin never merges anything, and the claim prompt tells the session not to
+merge either.
+
 ### Configure LM summaries
 
 Task Board does not need a new API key or a separate model service. It uses the model capability already available in the DSH profile:
@@ -89,10 +137,12 @@ Triggers are deliberately sparse:
 
 - Immediate: turn start, turn end, a todo change that alters completed or in-progress counts, job registration, job settlement, tool error.
 - Batched: 6 ordinary events or 25 seconds without an update.
+- Active sessions keep refreshing through the same path, so a running turn's card stays current.
 - One request per session. New events mark the session dirty. The old summary stays visible while the new one is generated.
 - At most two summaries run at once. Plugin unload aborts work and clears timers.
+- A successful automatic pass waits 20 seconds before the next one. A failed pass waits 60 seconds. A manual retry bypasses both delays.
 
-If the model fails, the previous summary stays and the card shows a retry. The model's internal error text never reaches the UI.
+The summary call has a 2000 token output cap. When the route advertises reasoning efforts, it uses the least effort so the JSON response has room to finish. If the model fails, the previous summary stays and the card shows a retry. The model's internal error text never reaches the UI.
 
 ## Data and security
 
@@ -102,12 +152,34 @@ If the model fails, the previous summary stays and the card shows a retry. The m
 - Secrets are redacted before storage, before the prompt, and before the page. This covers private key blocks, Bearer values, JWTs, common API key prefixes, named token/secret assignments, and URL credentials.
 - Summaries are stored in `<DSH_HOME>/task-board/summaries.json`, capped at 200 sessions, with an atomic write. No logs, prompts, or transcripts are stored there.
 - The plugin never appends to a session log.
+- Task Watch reads GitHub through the `gh` CLI. The plugin stores no GitHub
+  credential and no GitHub payload.
+- The watched repositories, the seen-issue watermark, and the claim audit live in
+  `<DSH_HOME>/task-board/watch.json`, with an atomic write.
+- Auto-claim is opt-in per repository, needs an existing local checkout, and is
+  audited. No code path in the plugin merges a pull request.
 
 ## Screenshots
 
 | Chinese | English |
 | --- | --- |
 | ![Chinese board](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh.png) | ![English board](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-en.png) |
+
+Task Watch, with real repositories:
+
+![Task Watch board](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-board.png)
+
+![Task Board list view](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-list.png)
+
+![Task Watch issues](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-issues.png)
+
+![Task Watch pull requests](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-prs.png)
+
+![Task Watch projects](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-projects.png)
+
+![Task Watch filters](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-filters.png)
+
+![Task Watch with a failed source](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-disconnected.png)
 | ![Expanded summary](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh-expanded.png) | ![Expanded summary in English](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-en-expanded.png) |
 
 Search and restart recovery:
@@ -146,6 +218,7 @@ The publish job needs a repository secret named `NPM_TOKEN` with publish access 
 
 - [Architecture](https://github.com/tzzs/dsh-task-board/blob/main/docs/ARCHITECTURE.md)
 - [Event and wire contract](https://github.com/tzzs/dsh-task-board/blob/main/docs/EVENT-CONTRACT.md)
+- [Task Watch spec](https://github.com/tzzs/dsh-task-board/blob/main/docs/WATCH-SPEC.md)
 - [Manual acceptance](https://github.com/tzzs/dsh-task-board/blob/main/docs/MANUAL-ACCEPTANCE.md)
 - [Test results](https://github.com/tzzs/dsh-task-board/blob/main/docs/TEST-RESULTS.md)
 
@@ -157,6 +230,13 @@ The publish job needs a repository secret named `NPM_TOKEN` with publish access 
 - Archived sessions are ended through the workspace archive set and archive events.
 - Summary quality depends on the bounded facts. Low confidence is surfaced rather than hidden.
 - The routes require the DSH Connection service; a profile without it does not load the plugin.
+- Task Watch reads the last 30 issues and 30 pull requests of a watched
+  repository, and refreshes every 3 minutes by default.
+- GitHub answers GraphQL calls with a shared point budget. The plugin reads the
+  remaining points before a refresh and waits for the reset instead of burning
+  the account into a secondary limit.
+- Auto-claim needs a local checkout that exists. Without one the start fails
+  with `path-missing` and no session is created.
 
 ## License
 

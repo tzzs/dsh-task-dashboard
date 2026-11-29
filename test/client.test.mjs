@@ -7,7 +7,7 @@ const api = await loadClient()
 const {
   zh, en, STATE_ORDER, REQUEST_TIMEOUT_MS, translate, clip, formatAge, reasonText,
   todoSummary, jobSummary, summaryView, filterTasks, groupTasks, mergeRefresh, applyServerEvent,
-  copyText, createClientApi, TaskCard, hasCardDetails, mount, CSS,
+  copyText, createClientApi, TaskCard, hasCardDetails, mount, CSS, StateIcon, TodoStatusIcon,
 } = api
 
 function summary(headline = 'Building the board') {
@@ -68,6 +68,30 @@ test('five columns render in the required order with counts and empty states', (
   const empty = groupTasks([], '')
   assert.deepEqual(Array.from(empty.columns.map((column) => column.count)), [0, 0, 0, 0, 0])
   assert.equal(empty.total, 0)
+})
+
+test('status icons use distinct decorative SVG shapes across the five states', () => {
+  const icons = STATE_ORDER.map((state) => StateIcon({ state, size: 14 }))
+  for (const [index, icon] of icons.entries()) {
+    assert.equal(icon.type, 'svg')
+    assert.equal(icon.props.width, 14)
+    assert.equal(icon.props['aria-hidden'], true)
+    assert.equal(icon.props.focusable, false)
+    assert.equal(icon.props['data-state-icon'], STATE_ORDER[index])
+    assert.ok(icon.children.some((child) => child.type === 'circle'))
+  }
+  const shapes = icons.map((icon) => JSON.stringify(icon.children.map((child) => child.props)))
+  assert.equal(new Set(shapes).size, STATE_ORDER.length)
+})
+
+test('todo status icons use distinct shapes instead of font glyphs', () => {
+  const icons = ['completed', 'in_progress', 'pending'].map((status) => TodoStatusIcon({ status, size: 12 }))
+  for (const [index, icon] of icons.entries()) {
+    assert.equal(icon.type, 'svg')
+    assert.equal(icon.props['aria-hidden'], true)
+    assert.equal(icon.props['data-todo-icon'], ['completed', 'in_progress', 'pending'][index])
+  }
+  assert.equal(new Set(icons.map((icon) => JSON.stringify(icon.children.map((child) => child.props)))).size, 3)
 })
 
 test('search covers title, path, session id, semantic summary, and todos', () => {

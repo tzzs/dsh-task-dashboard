@@ -71,7 +71,7 @@ Windows native:
 npm test
 ```
 
-Result: 105 tests, 105 passed, 0 failed. Client tests ran in this run.
+Result: 133 tests, 133 passed, 0 failed. Client tests ran in this run.
 
 WSL Ubuntu 24.04:
 
@@ -81,9 +81,87 @@ npm test
 
 Result: see `docs/TEST-RESULTS.md` for the final command output summary.
 
+## Post-fix verification
+
+On 2026-11-29 the local desktop profile showed repeated summary failures. A temporary, redacted diagnostic sink recorded 14 failures. Every one stopped in the `parse` phase with `finishKind: max-tokens`; visible output ranged from 0 to 437 characters. The summary request had only 600 output tokens, so reasoning consumed the budget before a complete JSON object arrived. The scheduler also retried a failed active session every few seconds.
+
+The fix raises the output budget to 2000 tokens, selects the least advertised reasoning effort, adds a 20 second minimum interval between automatic refreshes, and adds a 60 second failure backoff. Manual retry bypasses both delays. The temporary sink was removed after diagnosis.
+
+Live verification in the same desktop profile produced two consecutive automatic summaries during one active turn, at about 19:03:58 and 19:04:24. After the fix, the diagnostic run recorded no `parse` or `max-tokens` failures. The only recorded abort was the expected cancellation from reloading the plugin while a request was in flight.
+
 ## Notes and known limits
 
 - The Task Board does not treat a missing job settlement as completion. The attention card from the sandbox failure is the intended behavior for an explicit job failure.
 - The task board never writes to a session log. Summaries live in the plugin-owned JSON file.
 - The interrupted session after the restart shows `Turn 1 was interrupted`, which is the correct attention state for a crash-orphaned turn.
 - The empty session created by opening the app has no summary until the user asks for one or sends a turn. This is intentional; no automatic summary storm on restore.
+
+---
+
+## Task Watch acceptance (2026-11-29)
+
+### Environment
+
+- DSH `0.2.2-rc.5`, Windows 11.
+- Profile: `web-accept`, a copy of the shipped web profile with
+  `@tanzz/dsh-task-board` linked from `E:\workspaces\dsh-task-board`.
+- The profile used the real DSH home, so the board rendered the real sessions
+  already present on the machine. No test session logs were copied.
+- `gh` was authenticated as the repository owner. The plugin invoked only
+  `gh api user`, `gh issue list`, `gh pr list`, and `gh api rate_limit`.
+- The acceptance run watched real repositories and used real rows:
+
+| Repository | Local path | Data |
+| --- | --- | --- |
+| `tzzs/dsh-task-board` | `E:\workspaces\dsh-task-board` | open PRs #11 and #12, merged PRs |
+| `tzzs/dsh-git-workspace` | `E:\workspaces\dsh-git` | open issue #2 and its PR history |
+| `tzzs/agentx` | `E:\workspaces\opencode-adapter` | closed issue #15 and the recent PR history |
+| `tzzs/no-such-repo-for-task-watch` | empty | intentional `repo-not-found` state for the disconnected evidence |
+
+### Checklist
+
+| Item | Result | Evidence |
+| --- | --- | --- |
+| 1. The plugin loads in a real DSH profile | Pass | The `任务` sidebar entry appeared and the main panel rendered. |
+| 2. The two-module structure works | Pass | The top bar switches between `任务看板` and `任务监听`. |
+| 3. The board keeps its five columns and gains a list view | Pass | `docs/screenshots/watch-board.png`, `docs/screenshots/board-list.png` |
+| 4. The project picker searches, shows the host path, and marks a failed source red | Pass | `docs/screenshots/watch-project-picker.png` |
+| 5. Real issue data loads and the issue row shows Issue / PR / Task | Pass | `docs/screenshots/watch-issues.png` |
+| 6. Real PR data includes reviewers, checks, merge state, and Start | Pass | `docs/screenshots/watch-prs.png` |
+| 7. Projects aggregate counts, running tasks, connection state, and auto-claim | Pass | `docs/screenshots/watch-projects.png` |
+| 8. Filters open and the PR Show value filters the rows | Pass | `docs/screenshots/watch-filters.png`; the regression test renders the panel and applies its emitted value. |
+| 9. One failed repository does not hide healthy repositories | Pass | `docs/screenshots/watch-disconnected.png`: `1 of 4 projects failed to load`, with Retry. |
+| 10. Start uses the DSH orchestration entry | Pass | `Start` on PR #12 returned `session-6dda5b9b-768b-471c-b125-32ad89cf9231`; the reducer showed `turn 1 running`, and the session-title plugin derived `Review SVG status icon PR #12`. |
+| 11. Auto-claim is off by default and never releases a backlog | Pass | The repository records persisted with `autoClaim: false`; the first successful load baselines the issues, and enabling the switch before a successful load is covered by a regression test. |
+| 12. A claim is auditable even when its prompt fails | Pass | The Host returns the created session on a prompt failure and records it in `watch.json`; covered by a regression test. |
+| 13. No merge path exists | Pass | The plugin invokes no merge operation; the claim prompt explicitly forbids merging. |
+| 14. gh quota exhaustion is named and waits for the reset | Pass | The live run reached GitHub's shared GraphQL limit; the plugin showed `rate-limited` instead of failing silently. Calls are serialized and the remaining points are read before a refresh. |
+
+### Probe sessions
+
+The acceptance run created two DSH sessions through the watch actions:
+
+- The first probe was started before the claim path used the Host Session API and
+  failed with `no provider/model`. The fix is `sessionController.create` plus
+  `sessionController.prompt`, which uses the profile's normal model and
+  permission assembly.
+- The PR #12 probe reached `running` with turn 1 and then hit the known Windows
+  sandbox ACL limitation while listing the checkout. The reducer correctly
+  reported the failed background job as `attention`. No repository file was
+  changed by the probe.
+
+### Screenshot set
+
+- `docs/screenshots/watch-board.png`: the five-column board with real sessions.
+- `docs/screenshots/board-list.png`: the board list with state, title, source,
+  one-line summary, state, and update time.
+- `docs/screenshots/watch-issues.png`: the Issues list with real issue #2 and the
+  issue / PR / task state chain.
+- `docs/screenshots/watch-prs.png`: the PRs list with real checks and merge
+  state.
+- `docs/screenshots/watch-projects.png`: the Projects list and claim audit.
+- `docs/screenshots/watch-filters.png`: the Filters popover.
+- `docs/screenshots/watch-project-picker.png`: the searchable project picker
+  with host paths and a red disconnected source.
+- `docs/screenshots/watch-disconnected.png`: the failed-source banner and
+  per-project error state.

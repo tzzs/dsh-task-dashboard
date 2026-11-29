@@ -170,7 +170,7 @@ Response:
 { "ok": true, "sessionId": "session-...", "summaryStatus": "queued" }
 ```
 
-The scheduler deduplicates a second request for the same session. A running or queued request returns the current status.
+The scheduler deduplicates a second request for the same session. A running or queued request returns the current status. A manual request bypasses the automatic success interval and the failure backoff.
 
 Errors use `{ "ok": false, "error": { "code": "..." } }` with codes `bad-request`, `unsupported-media-type`, `payload-too-large`, `not-found`, `too-many-streams`, or `internal-error`.
 
@@ -220,7 +220,7 @@ The file is written through a temporary file and an atomic rename. It is capped 
 | Job list | 100 stored, 6 prioritized for the prompt |
 | Recent key events | 8 |
 | Summary model input | 12000 characters |
-| Summary output | 600 tokens, 30 second timeout |
+| Summary output | 2000 tokens, 30 second timeout, least advertised reasoning effort |
 | HTTP body | 16 KiB |
 
 Redaction covers private key blocks, Bearer values, JWTs, `sk-`/`pk-`/`rk-` keys, GitHub and Slack tokens, AWS access keys, named `token`/`secret`/`password`/`api_key` assignments, URL credentials, and control characters. Redaction is applied to stored facts, the model prompt, model output, and HTTP/SSE payloads.

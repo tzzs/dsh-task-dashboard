@@ -14,6 +14,10 @@ import { createTaskStore } from './lib/store.js'
 import { restorePersistedSessions } from './lib/restore.js'
 import { createSummaryScheduler } from './lib/summary/scheduler.js'
 import { createSummaryService } from './lib/summary/service.js'
+import { createClaimer } from './lib/watch/claim.js'
+import { createGhRunner } from './lib/watch/gh.js'
+import { createWatchService } from './lib/watch/service.js'
+import { createWatchStore } from './lib/watch/store.js'
 
 export const name = 'task-board'
 export const inject = ['webServer', 'sessions', 'llm', 'connection']
@@ -63,9 +67,32 @@ export function apply(ctx) {
     },
     onError: (sessionId, code) => logger.warn(`task-board: summary error for ${sessionId} (${code})`),
   })
+  const watchStore = createWatchStore({ logger })
+  const watch = createWatchService({
+    store: watchStore,
+    gh: createGhRunner(),
+    claimer: createClaimer({
+      getSessionController: () => safeGet(ctx, 'sessionController'),
+      getAgents: () => safeGet(ctx, 'agents'),
+      getAgentOptions: () => {
+        const defaults = safeGet(ctx, 'agentDefaultModel')
+        const selection = defaults?.currentSelection?.()
+        if (selection === null || selection === undefined) return undefined
+        return {
+          get provider() { return selection.provider },
+          get model() { return selection.model },
+          get reasoningEffort() { return selection.reasoningEffort },
+        }
+      },
+      logger,
+    }),
+    getTask: (sessionId) => store.getSnapshot(sessionId),
+    logger,
+  })
   const routes = createRoutes({
     store,
     scheduler,
+    watch,
     version: VERSION,
     logger,
     getConnection: () => safeGet(ctx, 'connection'),
@@ -87,6 +114,10 @@ export function apply(ctx) {
       disposers.push(ctx.webServer.register({ kind: 'exact', path: ROUTES.state, handler: routes.state }))
       disposers.push(ctx.webServer.register({ kind: 'exact', path: ROUTES.events, handler: routes.events }))
       disposers.push(ctx.webServer.register({ kind: 'exact', path: ROUTES.summary, handler: routes.summary }))
+      disposers.push(ctx.webServer.register({ kind: 'exact', path: ROUTES.watch, handler: routes.watch }))
+      disposers.push(ctx.webServer.register({ kind: 'exact', path: ROUTES.watchRefresh, handler: routes.watchRefresh }))
+      disposers.push(ctx.webServer.register({ kind: 'exact', path: ROUTES.watchRepos, handler: routes.watchRepos }))
+      disposers.push(ctx.webServer.register({ kind: 'exact', path: ROUTES.watchStart, handler: routes.watchStart }))
     } catch (error) {
       for (const dispose of disposers) dispose()
       routes.dispose()
@@ -142,12 +173,19 @@ export function apply(ctx) {
       } catch (error) {
         logger.warn(`task-board: restore failed (${error?.code ?? 'unknown'})`)
       }
+      if (disposed) return
+      try {
+        await watch.init()
+      } catch (error) {
+        logger.warn(`task-board: watch init failed (${error?.code ?? 'unknown'})`)
+      }
     })()
 
     return () => {
       disposed = true
       restoreController.abort()
       scheduler.dispose()
+      watch.dispose()
       for (const dispose of disposers) {
         try {
           dispose()
