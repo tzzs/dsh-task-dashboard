@@ -118,7 +118,7 @@ export function fakeLlm(options = {}) {
         if (options.prepareError) throw options.prepareError
         if (options.onPrepare) options.onPrepare(config, signal)
         return {
-          config: { ...config, maxTokens: config.maxTokens ?? 600 },
+          config: { ...config, maxTokens: config.maxTokens ?? 2000 },
           stream: async function* stream(streamOptions) {
             options.onStream?.(streamOptions)
             if (options.streamError) throw options.streamError
