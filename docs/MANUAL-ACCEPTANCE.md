@@ -71,7 +71,7 @@ Windows native:
 npm test
 ```
 
-Result: 131 tests, 131 passed, 0 failed. Client tests ran in this run.
+Result: 133 tests, 133 passed, 0 failed. Client tests ran in this run.
 
 WSL Ubuntu 24.04:
 

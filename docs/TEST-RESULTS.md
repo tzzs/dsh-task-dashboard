@@ -18,9 +18,9 @@ npm run package:check
 Results:
 
 - `npm run typecheck`: 32 files, no syntax errors.
-- `npm test`: `131` tests, `131` passed, `0` failed.
-- `npm run test:client`: `18` tests, `18` passed, `0` failed. The client tests load the shipped `client.js` in a Node VM with a fake module loader, React, fetch, and EventSource.
-- `npm run check`: typecheck plus `131` tests, all passed.
+- `npm test`: `133` tests, `133` passed, `0` failed.
+- `npm run test:client`: `20` tests, `20` passed, `0` failed. The client tests load the shipped `client.js` in a Node VM with a fake module loader, React, fetch, and EventSource.
+- `npm run check`: typecheck plus `133` tests, all passed.
 - `npm run release:check`: release manifest, lockfile, package metadata, and packed file whitelist are consistent.
 - `npm run package:check`: npm pack contents are clean.
 
@@ -34,7 +34,7 @@ cd /mnt/e/workspaces/dsh-task-board
 npm test
 ```
 
-Result: `131` tests, `131` passed, `0` failed.
+Result: `133` tests, `133` passed, `0` failed.
 
 The first WSL run exposed one test that assumed Windows path semantics for `DSH_HOME`. The product code was correct; the assertion was not portable. The test now resolves the configured path with `node:path` on the host platform. The rerun above is the fixed result.
 
@@ -50,7 +50,7 @@ The first WSL run exposed one test that assumed Windows path semantics for `DSH_
 - Store: upsert and patch deltas, separate summary deltas, persisted summary seeding, plugin-record fold, disposal, restore truncation, subagent exclusion, ordering.
 - Persistence: atomic writes, corrupt files, record cap, removal, redaction, environment paths.
 - HTTP and SSE: state, request fence, method checks, body limits, summary validation, snapshot and delta frames, reconnect, client cap, heartbeat, broken-client isolation.
-- Client: five columns, search across all required fields, summary states, old-summary retention, manual retry, open-session wiring, locale parity, theme variables, long text.
+- Client: five columns, custom SVG state and Todo icons with decorative accessibility, search across all required fields, summary states, old-summary retention, manual retry, open-session wiring, locale parity, theme variables, long text.
 - Host: route registration, live session ingest, event forwarding, archive events, cleanup.
 - Release metadata: package scope, lockfile, bundle patch, and client id stay on `@tanzz`.
 - Regression coverage for the pre-merge review: JSON-quoted, Basic, CLI, and AWS-style secrets; cancelled summary terminal status; disposed mid-turn; archive state; summary record sequence guard; resolved last-error clearing; manual regeneration; stale-summary hint; refresh-vs-SSE merge; SSE buffer cap; truncated-prefix title and goal.

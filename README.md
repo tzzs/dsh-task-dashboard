@@ -17,6 +17,7 @@ The core of v0.1 is the LM semantic summary. A deterministic action line tells y
 ## Features
 
 - Five columns: Running, Needs attention, Background, Ready to continue, Ended.
+- One custom SVG icon family for state, column, card, and Todo status cues, so shape carries meaning beside color.
 - Correct `turn/end` and `job/settled` ordering. A turn ending does not settle a job. A missing settlement is shown as incomplete, never inferred as complete.
 - Todo counts and the current in-progress todo.
 - Current and last tool, bounded and redacted.
