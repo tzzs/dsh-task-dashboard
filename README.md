@@ -164,6 +164,13 @@ The summary call has a 2000 token output cap. When the route advertises reasonin
 | Chinese | English |
 | --- | --- |
 | ![Chinese board](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh.png) | ![English board](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-en.png) |
+| ![Expanded summary](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh-expanded.png) | ![Expanded summary in English](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-en-expanded.png) |
+
+Search and restart recovery:
+
+![Search by summary](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh-search.png)
+
+![Restart recovery](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-restart.png)
 
 Task Watch, with real repositories:
 
@@ -175,18 +182,11 @@ Task Watch, with real repositories:
 
 ![Task Watch pull requests](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-prs.png)
 
-![Task Watch projects](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-projects.png)
+![Task Watch projects with the claim audit](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-projects.png)
 
 ![Task Watch filters](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-filters.png)
 
-![Task Watch with a failed source](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-disconnected.png)
-| ![Expanded summary](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh-expanded.png) | ![Expanded summary in English](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-en-expanded.png) |
-
-Search and restart recovery:
-
-![Search by summary](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh-search.png)
-
-![Restart recovery](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-restart.png)
+![Task Watch with the failed source selected alone](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-disconnected.png)
 
 ## Development
 
