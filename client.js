@@ -222,8 +222,25 @@ window.__ModuleLoader__.load({
       'watch.refresh': '刷新',
       'watch.refreshing': '刷新中…',
       'watch.loading': '正在加载监听项目…',
-      'watch.failed': '{failed} of {total} projects failed to load',
+      'watch.failed': '{failed} / {total} 个项目加载失败',
       'watch.failedRetry': '重试失败的项目',
+      'watch.failure.failedSuffix': '加载失败',
+      'watch.failure.category.host-disconnected': '未连接 host',
+      'watch.failure.category.no-remote': '未找到 GitHub remote',
+      'watch.failure.category.gh-auth': 'gh 未登录或无权限',
+      'watch.failure.category.timeout': '网络超时',
+      'watch.failure.category.rate-limited': 'API 限流',
+      'watch.failure.category.unknown': '未知错误',
+      'watch.failure.next.host-disconnected': '去设置里检查仓库连接',
+      'watch.failure.next.no-remote': '在项目里添加 GitHub remote',
+      'watch.failure.next.gh-auth': '重新登录 gh',
+      'watch.failure.next.timeout': '检查网络后重试',
+      'watch.failure.next.rate-limited': '等待额度重置后重试',
+      'watch.failure.next.unknown': '查看日志后重试',
+      'watch.failure.focus': '在 Projects 中定位 {repo}',
+      'watch.failure.retry': '重试 {repo}',
+      'watch.failure.viewAll': '查看全部 {count} 条',
+      'watch.failure.collapse': '收起',
       'watch.offline': '无法读取监听数据。',
       'watch.offlineBody': '检查插件是否启用，然后重试。',
       'watch.empty.issues': '没有匹配的 Issue',
@@ -548,6 +565,23 @@ window.__ModuleLoader__.load({
       'watch.loading': 'Loading watched projects…',
       'watch.failed': '{failed} of {total} projects failed to load',
       'watch.failedRetry': 'Retry failed projects',
+      'watch.failure.failedSuffix': 'failed to load',
+      'watch.failure.category.host-disconnected': 'Host not connected',
+      'watch.failure.category.no-remote': 'No GitHub remote',
+      'watch.failure.category.gh-auth': 'gh not signed in or no permission',
+      'watch.failure.category.timeout': 'Network timeout',
+      'watch.failure.category.rate-limited': 'API rate limit',
+      'watch.failure.category.unknown': 'Unknown error',
+      'watch.failure.next.host-disconnected': 'Check the repository connection in settings',
+      'watch.failure.next.no-remote': 'Add a GitHub remote to the project',
+      'watch.failure.next.gh-auth': 'Run gh auth login again',
+      'watch.failure.next.timeout': 'Check the network and retry',
+      'watch.failure.next.rate-limited': 'Wait for the quota reset and retry',
+      'watch.failure.next.unknown': 'Check the logs and retry',
+      'watch.failure.focus': 'Locate {repo} in Projects',
+      'watch.failure.retry': 'Retry {repo}',
+      'watch.failure.viewAll': 'View all {count}',
+      'watch.failure.collapse': 'Show less',
       'watch.offline': 'Cannot read watch data.',
       'watch.offlineBody': 'Check that the plugin is enabled, then retry.',
       'watch.empty.issues': 'No matching issues',
@@ -1688,10 +1722,75 @@ window.__ModuleLoader__.load({
       return Array.from(String(login ?? '')).slice(0, 2).join('').toUpperCase() || '?';
     }
 
+    function failureCategory(code) {
+      switch (code) {
+        case 'host-disconnected':
+        case 'path-missing':
+        case 'gh-not-found':
+          return 'host-disconnected';
+        case 'no-remote':
+        case 'remote-mismatch':
+          return 'no-remote';
+        case 'gh-auth':
+        case 'repo-not-found':
+          return 'gh-auth';
+        case 'timeout':
+          return 'timeout';
+        case 'rate-limited':
+          return 'rate-limited';
+        default:
+          return 'unknown';
+      }
+    }
+
     function failureLabel(code, t) {
-      const key = 'watch.failure.' + (typeof code === 'string' && code.length > 0 ? code : 'gh-failed');
-      const value = t(key);
-      return value === key ? key.slice('watch.failure.'.length) : value;
+      return t('watch.failure.category.' + failureCategory(code));
+    }
+
+    function failureDetail(failure, t) {
+      const category = failure.category ?? failureCategory(failure.error);
+      const name = failure.repoName ?? failure.repoId;
+      return {
+        category,
+        name,
+        reason: t('watch.failure.category.' + category),
+        next: t('watch.failure.next.' + category),
+      };
+    }
+
+    function FailureBanner({ failures, total, expanded, onToggleExpand, onRetry, onFocus, t }) {
+      if (!Array.isArray(failures) || failures.length === 0) return null;
+      const visible = expanded === true ? failures : failures.slice(0, 3);
+      return el('div', { className: 'tb-banner tb-bannerRich', role: 'alert' },
+        el(Glyph, { name: 'warning', size: 14 }),
+        el('div', { className: 'tb-failures' },
+          el('p', { className: 'tb-failureSummary' }, t('watch.failed', { failed: failures.length, total })),
+          el('ul', { className: 'tb-failureList' },
+            visible.map((failure) => {
+              const detail = failureDetail(failure, t);
+              return el('li', { key: failure.repoId, className: 'tb-failureRow' },
+                el('span', { className: 'tb-failureText' },
+                  el('button', {
+                    type: 'button', className: 'tb-failureName',
+                    title: t('watch.failure.focus', { repo: detail.name }),
+                    onClick: () => onFocus(failure.repoId),
+                  }, detail.name),
+                  el('span', { className: 'tb-failureReason' },
+                    ` ${t('watch.failure.failedSuffix')} · ${detail.reason}`)),
+                el('span', { className: 'tb-failureNext' }, detail.next),
+                el('button', {
+                  type: 'button', className: 'tb-button tb-buttonSmall',
+                  title: t('watch.failure.retry', { repo: detail.name }),
+                  'aria-label': t('watch.failure.retry', { repo: detail.name }),
+                  onClick: () => onRetry(failure.repoId),
+                }, el(Glyph, { name: 'refresh', size: 12 }), t('project.retry')));
+            })),
+          failures.length > 3
+            ? el('button', {
+              type: 'button', className: 'tb-failureToggle',
+              onClick: onToggleExpand,
+            }, expanded === true ? t('watch.failure.collapse') : t('watch.failure.viewAll', { count: failures.length }))
+            : null));
     }
 
     function hostLabel(platform, t) {
@@ -2080,11 +2179,15 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function ProjectRow({ row, t, confirming, onToggleAutoClaim, onRemove, onRetry }) {
+    function ProjectRow({ row, t, confirming, highlighted, onToggleAutoClaim, onRemove, onRetry }) {
       const { repo } = row;
       const failed = repo.connection === 'error';
       const loading = repo.connection === 'loading' || repo.connection === 'idle';
-      return el('div', { className: 'tb-trow', role: 'row', 'data-error': failed },
+      return el('div', {
+        className: 'tb-trow', role: 'row', 'data-error': failed,
+        'data-highlight': highlighted === true,
+        id: 'tb-project-' + repo.id,
+      },
         el('div', { className: 'tb-td tb-colProject', role: 'cell' },
           el('span', { className: 'tb-projectIcon', 'aria-hidden': true }, el(Glyph, { name: 'repo', size: 14 })),
           el('span', { className: 'tb-projectText' },
@@ -2176,6 +2279,8 @@ window.__ModuleLoader__.load({
       const [startMenu, setStartMenu] = useState(null);
       const [refreshingWatch, setRefreshingWatch] = useState(false);
       const [confirmRemove, setConfirmRemove] = useState(null);
+      const [failuresExpanded, setFailuresExpanded] = useState(false);
+      const [highlightRepo, setHighlightRepo] = useState(null);
       const mounted = useRef(true);
       const hasData = useRef(false);
 
@@ -2287,7 +2392,12 @@ window.__ModuleLoader__.load({
         [tasks, claims, selectedIds, repos, query],
       );
       const attention = boardGroup.counts.attention;
-      const failedVisible = selected.filter((repo) => repo.connection === 'error').length;
+      const visibleFailures = (watch?.failures ?? [])
+        .filter((failure) => selected.some((repo) => repo.id === failure.repoId))
+        .map((failure) => {
+          const repo = selected.find((entry) => entry.id === failure.repoId);
+          return { ...failure, repoName: failure.repoName ?? repo?.name ?? failure.repoId };
+        });
       const allFailed = watch?.failures?.length ?? 0;
       const githubStatus = watch?.github?.status ?? 'checking';
       const viewer = watch?.viewer ?? { login: '' };
@@ -2498,13 +2608,32 @@ window.__ModuleLoader__.load({
         disabled: refreshingWatch || watch?.refreshing === true,
       }, el(Glyph, { name: refreshingWatch || watch?.refreshing === true ? 'spinner' : 'refresh', size: 15 }));
 
-      const failureBanner = failedVisible > 0
-        ? el('div', { className: 'tb-banner', role: 'alert' },
-          el(Glyph, { name: 'warning', size: 14 }),
-          el('span', null, t('watch.failed', { failed: failedVisible, total: selected.length })),
-          el('button', { type: 'button', className: 'tb-button tb-buttonSmall', onClick: () => manualWatchRefresh() },
-            t('watch.failedRetry')))
-        : null;
+      const focusFailure = useCallback((repoId) => {
+        setModule('watch');
+        setWatchTab('projects');
+        setFailuresExpanded(false);
+        setHighlightRepo(repoId);
+        setTimeout(() => {
+          if (mounted.current) setHighlightRepo((current) => (current === repoId ? null : current));
+        }, 4000);
+      }, []);
+
+      useEffect(() => {
+        if (highlightRepo === null || watchTab !== 'projects') return;
+        if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+        const row = document.getElementById('tb-project-' + highlightRepo);
+        row?.scrollIntoView?.({ block: 'center' });
+      }, [highlightRepo, watchTab]);
+
+      const failureBanner = el(FailureBanner, {
+        failures: visibleFailures,
+        total: selected.length,
+        expanded: failuresExpanded,
+        onToggleExpand: () => setFailuresExpanded((current) => !current),
+        onRetry: (repoId) => { void manualWatchRefresh(repoId); },
+        onFocus: focusFailure,
+        t,
+      });
 
       const issueHeaders = [
         t('watch.column.id'), t('watch.column.title'), t('watch.column.issue'),
@@ -2566,6 +2695,7 @@ window.__ModuleLoader__.load({
           row: { ...row, repo: { ...row.repo, platform } },
           t,
           confirming: confirmRemove === row.repo.id,
+          highlighted: highlightRepo === row.repo.id,
           onToggleAutoClaim: () => { void updateAutoClaim(row.repo, row.repo.autoClaim !== true); },
           onRemove: () => { void removeRepo(row.repo); },
           onRetry: () => manualWatchRefresh(row.repo.id),
@@ -2995,8 +3125,19 @@ window.__ModuleLoader__.load({
 .tb-toggle[data-active=true] .tb-toggleThumb{transform:translateX(13px)}
 .tb-checkField{display:flex;align-items:center;gap:var(--tb-space-2);color:var(--dsw-alias-label-secondary);font-size:12px;cursor:pointer}
 .tb-banner{display:flex;align-items:center;gap:var(--tb-space-2);padding:var(--tb-space-2) var(--tb-space-3);border:1px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 45%,var(--dsw-alias-border-l1));border-radius:var(--dsw-radius-md);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,transparent);color:var(--dsw-alias-state-error-primary);font-size:12px}
-.tb-banner span{flex:1}
+.tb-banner > span{flex:1}
 .tb-banner .tb-button{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1)}
+.tb-bannerRich{align-items:flex-start}
+.tb-failures{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.tb-failureSummary{margin:0;font-weight:600}
+.tb-failureList{display:flex;flex-direction:column;gap:2px;margin:0;padding:0;list-style:none}
+.tb-failureRow{display:flex;align-items:center;gap:var(--tb-space-2);flex-wrap:wrap;min-width:0;color:var(--dsw-alias-label-secondary);font-size:12px}
+.tb-failureText{display:inline-flex;align-items:baseline;gap:3px;min-width:0;flex-wrap:wrap}
+.tb-failureName{padding:0;border:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-weight:650;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.tb-failureReason{color:var(--dsw-alias-state-error-primary)}
+.tb-failureNext{flex:1;min-width:140px;color:var(--dsw-alias-label-tertiary);font-size:11px}
+.tb-failureToggle{align-self:flex-start;padding:0;border:0;background:transparent;color:var(--dsw-alias-state-business-primary);font:inherit;font-size:11px;text-decoration:underline;cursor:pointer}
+.tb-trow[data-highlight=true]{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:-2px;background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 9%,transparent)}
 .tb-table{display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);overflow-x:auto;overflow-y:hidden}
 .tb-thead,.tb-trow{display:grid;grid-template-columns:var(--tb-cols);align-items:center;min-width:var(--tb-min,900px);gap:0;border-bottom:1px solid var(--dsw-alias-border-l1)}
 .tb-thead{background:var(--dsw-alias-bg-layer-2);position:sticky;top:0;z-index:1}

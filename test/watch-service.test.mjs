@@ -145,7 +145,10 @@ test('one failed repo does not hide another, and retry fetches only the failed r
     const other = snapshot.repos.find((repo) => repo.id === 'tzzs/other')
     assert.equal(other.connection, 'error')
     assert.equal(other.error, 'rate-limited')
-    assert.deepEqual(snapshot.failures, [{ repoId: 'tzzs/other', error: 'rate-limited' }])
+    assert.deepEqual(snapshot.failures, [{
+      repoId: 'tzzs/other', repoName: 'other', error: 'rate-limited',
+      category: 'rate-limited', retryable: true,
+    }])
     const before = h.calls.filter((id) => id === 'tzzs/demo').length
     h.errors.delete('tzzs/other')
     await service.refresh('tzzs/other')
@@ -442,6 +445,87 @@ test('a claim whose prompt failed is still recorded in the audit', async () => {
     const claims = service.snapshot().claims
     assert.equal(claims.length, 1)
     assert.equal(claims[0].sessionId, 'session-orphan')
+  } finally {
+    await cleanup()
+  }
+})
+
+test('three healthy repositories and one failed one keep their independent data', async () => {
+  const h = harness()
+  for (const name of ['alpha', 'beta', 'gamma']) {
+    h.data.set(`tzzs/${name}`, { issues: [issueRow(1)], prs: [prRow(1)] })
+  }
+  h.data.set('tzzs/broken', { issues: [], prs: [] })
+  h.errors.set('tzzs/broken', 'gh-auth')
+  const { service, cleanup } = await h.make()
+  try {
+    for (const name of ['alpha', 'beta', 'gamma', 'broken']) {
+      await service.addRepo({ repo: `tzzs/${name}`, path: `E:\workspaces\${name}` })
+    }
+    await service.refresh()
+    const snapshot = service.snapshot()
+    for (const name of ['alpha', 'beta', 'gamma']) {
+      const repo = snapshot.repos.find((entry) => entry.id === `tzzs/${name}`)
+      assert.equal(repo.connection, 'connected')
+      assert.equal(repo.issues.length, 1)
+      assert.equal(repo.prs.length, 1)
+    }
+    const broken = snapshot.repos.find((entry) => entry.id === 'tzzs/broken')
+    assert.equal(broken.connection, 'error')
+    assert.equal(snapshot.failures.length, 1)
+    assert.equal(snapshot.failures[0].repoName, 'broken')
+    assert.equal(snapshot.failures[0].category, 'gh-auth')
+  } finally {
+    await cleanup()
+  }
+})
+
+test('retry after a partial failure fetches only the failed repository', async () => {
+  const h = harness()
+  for (const name of ['alpha', 'beta', 'gamma']) {
+    h.data.set(`tzzs/${name}`, { issues: [issueRow(1)], prs: [] })
+  }
+  h.errors.set('tzzs/gamma', 'rate-limited')
+  const { service, cleanup } = await h.make()
+  try {
+    for (const name of ['alpha', 'beta', 'gamma']) {
+      await service.addRepo({ repo: `tzzs/${name}`, path: `E:\workspaces\${name}` })
+    }
+    await service.refresh()
+    const counts = new Map()
+    for (const id of h.calls) counts.set(id, (counts.get(id) ?? 0) + 1)
+    h.errors.delete('tzzs/gamma')
+    await service.refresh('tzzs/gamma')
+    const after = new Map()
+    for (const id of h.calls) after.set(id, (after.get(id) ?? 0) + 1)
+    assert.equal(after.get('tzzs/alpha'), counts.get('tzzs/alpha'))
+    assert.equal(after.get('tzzs/beta'), counts.get('tzzs/beta'))
+    assert.equal(after.get('tzzs/gamma'), counts.get('tzzs/gamma') + 1)
+    assert.deepEqual(service.snapshot().failures, [])
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a local checkout failure names the reason without calling gh for that repo', async () => {
+  const h = harness()
+  h.data.set('tzzs/healthy', { issues: [issueRow(1)], prs: [] })
+  const { service, cleanup } = await h.make({
+    probeLocal: async (repo) => (repo.id === 'tzzs/demo'
+      ? { ok: false, error: 'no-remote', detail: 'origin is not a GitHub remote' }
+      : { ok: true }),
+  })
+  try {
+    await service.addRepo({ repo: 'tzzs/demo', path: 'E:\workspaces\demo' })
+    await service.addRepo({ repo: 'tzzs/healthy', path: 'E:\workspaces\healthy' })
+    await service.refresh()
+    const snapshot = service.snapshot()
+    const demo = snapshot.repos.find((repo) => repo.id === 'tzzs/demo')
+    assert.equal(demo.connection, 'error')
+    assert.equal(demo.issues.length, 0)
+    assert.equal(snapshot.failures[0].category, 'no-remote')
+    assert.equal(h.calls.includes('tzzs/demo'), false, 'gh is not called for a broken checkout')
+    assert.equal(snapshot.repos.find((repo) => repo.id === 'tzzs/healthy').issues.length, 1)
   } finally {
     await cleanup()
   }

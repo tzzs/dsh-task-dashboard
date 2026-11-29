@@ -34,7 +34,7 @@ test('repositories persist across store instances with normalization', async () 
     const added = await store.addRepo({ repo: 'TZZS/Demo', path: 'E:\\workspaces\\demo', autoClaim: true })
     assert.equal(added.ok, true)
     assert.equal(added.repo.id, 'tzzs/demo')
-    assert.equal(added.repo.owner, 'tzzs')
+    assert.equal(added.repo.owner, 'TZZS')
     assert.equal(added.repo.autoClaim, true)
     assert.equal(added.repo.seenInitialized, false)
     assert.deepEqual(added.repo.seenIssues, [])
@@ -160,6 +160,21 @@ test('a write that lands before init cannot wipe the existing repository list', 
     const reloaded = createWatchStore({ filePath })
     const document = await reloaded.init()
     assert.deepEqual(document.repos.map((repo) => repo.id).sort(), ['a/b', 'c/d'])
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a repository keeps the display casing while its identity stays lowercase', async () => {
+  const { dir, cleanup } = await tempDir()
+  try {
+    const store = createWatchStore({ filePath: join(dir, 'watch.json') })
+    await store.init()
+    const added = await store.addRepo({ repo: 'Tzzs/ModUI' })
+    assert.equal(added.ok, true)
+    assert.equal(added.repo.id, 'tzzs/modui')
+    assert.equal(added.repo.owner, 'Tzzs')
+    assert.equal(added.repo.name, 'ModUI')
   } finally {
     await cleanup()
   }

@@ -94,3 +94,18 @@ test('a broken quota probe answers null instead of failing the refresh', async (
   const runner = createGhRunner({ exec, minIntervalMs: 0 })
   assert.equal(await runner.quota(), null)
 })
+
+test('the raw gh stderr stays on the error for the Host log, redacted and bounded', async () => {
+  const stderr = `GraphQL: API rate limit already exceeded token ghp_${'a'.repeat(30)} ${'x'.repeat(800)}`
+  const { exec } = fakeExec({ issue: Object.assign(new Error('exit 1'), { stderr }) })
+  const runner = createGhRunner({ exec, minIntervalMs: 0 })
+  await assert.rejects(
+    () => runner.listIssues({ owner: 'tzzs', name: 'demo' }),
+    (error) => {
+      assert.equal(error.code, 'rate-limited')
+      assert.equal(error.detail.includes('ghp_'), false)
+      assert.ok(Array.from(error.detail).length <= 500)
+      return true
+    },
+  )
+})

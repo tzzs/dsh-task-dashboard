@@ -16,6 +16,7 @@ import { createSummaryScheduler } from './lib/summary/scheduler.js'
 import { createSummaryService } from './lib/summary/service.js'
 import { createClaimer } from './lib/watch/claim.js'
 import { createGhRunner } from './lib/watch/gh.js'
+import { createLocalProbe } from './lib/watch/local.js'
 import { createWatchService } from './lib/watch/service.js'
 import { createWatchStore } from './lib/watch/store.js'
 
@@ -71,6 +72,7 @@ export function apply(ctx) {
   const watch = createWatchService({
     store: watchStore,
     gh: createGhRunner(),
+    probeLocal: createLocalProbe().probe,
     claimer: createClaimer({
       getSessionController: () => safeGet(ctx, 'sessionController'),
       getAgents: () => safeGet(ctx, 'agents'),

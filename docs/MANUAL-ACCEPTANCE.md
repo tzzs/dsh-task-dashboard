@@ -128,9 +128,10 @@ Live verification in the same desktop profile produced two consecutive automatic
 | 4. The project picker searches, shows the host path, and marks a failed source red | Pass | `docs/screenshots/watch-project-picker.png` |
 | 5. Real issue data loads and the issue row shows Issue / PR / Task | Pass | `docs/screenshots/watch-issues.png` |
 | 6. Real PR data includes reviewers, checks, merge state, and Start | Pass | `docs/screenshots/watch-prs.png` |
-| 7. Projects aggregate counts, running tasks, connection state, auto-claim, and the claim audit | Pass | `docs/screenshots/watch-projects.png` (four real repositories, claim audit row) |
+| 7. Projects aggregate counts, running tasks, connection state, auto-claim, and the claim audit | Pass | `docs/screenshots/watch-projects.png` (three real repositories, claim audit row) |
 | 8. Filters open and the PR Show value filters the rows | Pass | `docs/screenshots/watch-filters.png`; the regression test renders the panel and applies its emitted value. |
-| 9. One failed repository does not hide healthy repositories | Pass | `docs/screenshots/watch-projects.png`: `1 of 4 projects failed to load` while the three healthy repositories show their rows. `docs/screenshots/watch-disconnected.png` shows the same failure with only the failed source selected: `1 of 1 projects failed to load`, error `仓库不存在或无权限`, and Retry. |
+| 9. One failed repository does not hide healthy repositories | Pass | `docs/screenshots/watch-projects.png` shows all three healthy repositories with no banner. `docs/screenshots/watch-failures.png` shows `4 / 7 个项目加载失败` while all healthy rows stay rendered. |
+| 9b. The failure banner names the project, classifies the reason, gives the next step, folds after three, and retries one repository | Pass | `docs/screenshots/watch-failures.png`: `no-such-repo-for-task-watch` → `gh 未登录或无权限` → `重新登录 gh`; `ModUI` → `未找到 GitHub remote` → `在项目里添加 GitHub remote`; `tzzs.github.io` → `未连接 host` → `去设置里检查仓库连接`; the fourth failure is folded into `查看全部 4 条`. `docs/screenshots/watch-disconnected.png`: only `ModUI` selected, `1 / 1 个项目加载失败`, its row highlighted after clicking the banner name, and a per-row Retry. |
 | 10. Start uses the DSH orchestration entry | Pass | `Start` on PR #12 returned `session-6dda5b9b-768b-471c-b125-32ad89cf9231`; the reducer showed `turn 1 running`, and the session-title plugin derived `Review SVG status icon PR #12`. |
 | 11. Auto-claim is off by default and never releases a backlog | Pass | The repository records persisted with `autoClaim: false`; the first successful load baselines the issues, and enabling the switch before a successful load is covered by a regression test. |
 | 12. A claim is auditable even when its prompt fails | Pass | The Host returns the created session on a prompt failure and records it in `watch.json`; covered by a regression test. |
@@ -159,14 +160,16 @@ The acceptance run created two DSH sessions through the watch actions:
   issue / PR / task state chain.
 - `docs/screenshots/watch-prs.png`: the PRs list with real checks and merge
   state.
-- `docs/screenshots/watch-projects.png`: the Projects list with four real
-  repositories, per-row Issue / PR / running-task counts, connection state,
+- `docs/screenshots/watch-projects.png`: all sources connected. The Projects
+  list shows per-row Issue / PR / running-task counts, connection state,
   auto-claim switches, and the claim audit.
+- `docs/screenshots/watch-failures.png`: four failed sources with classified
+  reasons, next steps, per-row Retry, and the folded `查看全部 4 条` action.
 - `docs/screenshots/watch-filters.png`: the Filters popover.
 - `docs/screenshots/watch-project-picker.png`: the searchable project picker
-  with host paths and a red disconnected source.
-- `docs/screenshots/watch-disconnected.png`: the failed-source banner and
-  per-project error state with only the failed source selected.
+  with host paths and red failure reasons.
+- `docs/screenshots/watch-disconnected.png`: only the failed `ModUI` source
+  selected, its banner row and project row highlighted, with a per-row Retry.
 - `docs/screenshots/desktop-sidebar.png`: the restarted DSH desktop app with
   the Task sidebar entry and the board.
 
@@ -179,12 +182,13 @@ Every acceptance screenshot is a distinct capture. `watch-projects.png` and
 | --- | --- | --- |
 | `watch-board.png` | `1a57219f4233f3f64e98a0711b34d2b2` | Five-column board with real sessions |
 | `board-list.png` | `6a61e2a352a9cf2db3c802eb01e25e0e` | Board list view |
-| `watch-issues.png` | `63a3151effd9076d5cec48c8c817c4db` | Issues list and state chain |
-| `watch-prs.png` | `c00c355a957519c40059f32ed72e0dc9` | PRs list with checks and merge state |
-| `watch-projects.png` | `398dabf74c866e612294bfd13ce5ff9d` | Projects list with claim audit |
-| `watch-filters.png` | `eb56f94aa0090552e6a1cdce780cda14` | Filters popover |
-| `watch-project-picker.png` | `2e2878eb98c0177a89d7d996e6685e33` | Project picker with a red failed source |
-| `watch-disconnected.png` | `bd30ac458de92eef72ca1bd1dd041bd7` | Failed source selected alone |
+| `watch-issues.png` | `e1aa29e53ee7c7ebef187a6b7a3196f2` | Issues list and state chain, all sources connected |
+| `watch-prs.png` | `114adda5fa4f32a55405decbbe330422` | PRs list with checks and merge state, all sources connected |
+| `watch-projects.png` | `7af1d54df8d917d67f0767e3c1dfc332` | Projects list, all sources connected, with claim audit |
+| `watch-failures.png` | `cbd38400bac6ae46c3ebb6049b0981a5` | Four failures with reasons, next steps, per-row Retry, folded fourth |
+| `watch-filters.png` | `1bf0c8cf9b10a141d155e3022735b0b2` | Filters popover |
+| `watch-project-picker.png` | `e578c7991b906b84c00299dcd92a4170` | Project picker with red failure reasons |
+| `watch-disconnected.png` | `1916debcc59db5c7310dc76c620b3a25` | One failed source selected, row highlighted, per-row Retry |
 | `desktop-sidebar.png` | `679dd5289db030b594d1ebf59753303e` | Desktop DSH sidebar entry |
 
 ### Desktop profile install (final step)
