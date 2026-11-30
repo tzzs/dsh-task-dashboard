@@ -30,6 +30,14 @@ window.__ModuleLoader__.load({
       continuable: 'success',
       ended: 'muted',
     };
+    const SETTINGS_ERROR_KEYS = {
+      'path-missing': 'settings.pathMissing',
+      'invalid-path': 'settings.invalidPath',
+      'not-a-directory': 'settings.notDirectory',
+      'not-writable': 'settings.notWritable',
+      'create-failed': 'settings.createFailed',
+      'persist-failed': 'settings.saveFailed',
+    };
 
     const zh = {
       'meta.title': '任务看板',
@@ -266,6 +274,7 @@ window.__ModuleLoader__.load({
       'settings.reset': '恢复默认',
       'settings.save': '保存',
       'settings.cancel': '取消',
+      'settings.close': '关闭',
       'settings.create': '创建目录',
       'settings.pathMissing': '目录不存在，请先创建。',
       'settings.invalidPath': '请输入合法的绝对路径。',
@@ -649,6 +658,7 @@ window.__ModuleLoader__.load({
       'settings.reset': 'Restore default',
       'settings.save': 'Save',
       'settings.cancel': 'Cancel',
+      'settings.close': 'Close',
       'settings.create': 'Create directory',
       'settings.pathMissing': 'The directory does not exist. Create it first.',
       'settings.invalidPath': 'Enter a valid absolute path.',
@@ -1311,6 +1321,10 @@ window.__ModuleLoader__.load({
         }));
     }
 
+    function settingsErrorKey(code) {
+      return SETTINGS_ERROR_KEYS[code] ?? 'settings.saveFailed';
+    }
+
     function visibleRepos(repos, selectedIds) {
       const list = Array.isArray(repos) ? repos : [];
       if (selectedIds === null || selectedIds === undefined) return list;
@@ -1869,64 +1883,144 @@ window.__ModuleLoader__.load({
       };
     }
 
-    function WatchSettingsDialog({ settings, t, onClose, onSave }) {
-      const initial = settings?.effectiveProjectRoot ?? settings?.projectRoot ?? settings?.defaultProjectRoot ?? '';
-      const [root, setRoot] = useState(initial);
+    /**
+     * Task Watch settings as a right-side panel: fixed placement, closable with
+     * Escape or the header button, kept out of the data area on wide screens,
+     * and it reports every save result back in place.
+     */
+    function WatchSettingsPanel({ settings, t, onClose, onSave }) {
+      const [root, setRoot] = useState(settings?.projectRoot ?? '');
       const [error, setError] = useState('');
+      const [errorCode, setErrorCode] = useState('');
+      const [note, setNote] = useState('');
       const [busy, setBusy] = useState(false);
-      const messageFor = (code) => {
-        const key = 'settings.' + (typeof code === 'string' ? code : 'saveFailed');
-        const value = t(key);
-        return value === key ? t('settings.saveFailed') : value;
-      };
+      const panelRef = useRef(null);
+      const inputRef = useRef(null);
+
+      useEffect(() => {
+        const target = inputRef.current;
+        try {
+          target?.focus?.();
+          target?.select?.();
+        } catch {
+          // Focus is best effort; the panel is still reachable by Tab.
+        }
+        if (typeof document === 'undefined') return undefined;
+        const onKeyDown = (event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            onClose();
+            return;
+          }
+          if (event.key !== 'Tab') return;
+          const panel = panelRef.current;
+          if (panel === null || typeof panel.querySelectorAll !== 'function') return;
+          const nodes = [...panel.querySelectorAll(
+            'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]',
+          )];
+          if (nodes.length === 0) return;
+          const first = nodes[0];
+          const last = nodes[nodes.length - 1];
+          if (event.shiftKey === true && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+          } else if (event.shiftKey !== true && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        };
+        document.addEventListener('keydown', onKeyDown, true);
+        return () => document.removeEventListener('keydown', onKeyDown, true);
+      }, [onClose]);
+
       const submit = async (create = false, reset = false) => {
+        if (busy) return;
         setBusy(true);
         setError('');
-        const result = await onSave(reset
-          ? { projectRoot: null }
-          : { projectRoot: root.trim().length > 0 ? root.trim() : null, create });
-        if (result?.ok === true) onClose();
-        else setError(messageFor(result?.error));
+        setErrorCode('');
+        setNote('');
+        try {
+          const result = await onSave(reset
+            ? { projectRoot: null }
+            : { projectRoot: root.trim().length > 0 ? root.trim() : null, create });
+          if (result?.ok === true) {
+            setRoot(result.settings?.projectRoot ?? '');
+            setNote(t('settings.saved'));
+          } else {
+            const code = typeof result?.error === 'string' ? result.error : 'saveFailed';
+            setErrorCode(code);
+            setError(t(settingsErrorKey(code)));
+          }
+        } catch {
+          setErrorCode('saveFailed');
+          setError(t('settings.saveFailed'));
+        }
         setBusy(false);
       };
+
       return el('div', null,
-        el('div', { className: 'tb-scrim', onClick: onClose, 'aria-hidden': true }),
+        el('div', {
+          className: 'tb-settingsScrim', onClick: onClose, 'aria-hidden': true,
+        }),
         el('form', {
-          className: 'tb-dialog tb-settingsDialog', role: 'dialog', 'aria-modal': 'true',
-          'aria-label': t('settings.title'),
+          ref: panelRef,
+          className: 'tb-settingsPanel', role: 'dialog', 'aria-modal': 'true',
+          'aria-labelledby': 'tb-settings-title', 'aria-describedby': 'tb-settings-desc',
+          'data-panel': 'watch-settings',
           onSubmit: (event) => { event.preventDefault(); void submit(); },
         },
-          el('h3', { className: 'tb-dialogTitle' }, t('settings.title')),
-          el('p', { className: 'tb-dialogHint' }, t('settings.description')),
-          el('label', { className: 'tb-field' },
-            el('span', { className: 'tb-fieldLabel' }, t('settings.projectRoot')),
-            el('input', {
-              type: 'text', value: root, placeholder: settings?.defaultProjectRoot || '',
-              onChange: (event) => setRoot(event.target.value),
-            })),
-          el('dl', { className: 'tb-settingsFacts' },
-            el('dt', null, t('settings.defaultLabel')),
-            el('dd', null, settings?.defaultProjectRoot || t('meta.unknown')),
-            el('dt', null, t('settings.effective')),
-            el('dd', null, settings?.effectiveProjectRoot || t('meta.unknown'))),
-          el('p', { className: 'tb-dialogHint' }, t('settings.hint')),
-          !settings?.defaultProjectRoot
-            ? el('p', { className: 'tb-dialogError', role: 'alert' }, t('settings.defaultUnavailable'))
-            : null,
-          error.length > 0 ? el('p', { className: 'tb-dialogError', role: 'alert' }, error) : null,
-          error === t('settings.pathMissing')
-            ? el('button', {
-              type: 'button', className: 'tb-button', disabled: busy,
-              onClick: () => { void submit(true); },
-            }, el(Glyph, { name: 'plus', size: 12 }), t('settings.create'))
-            : null,
-          el('div', { className: 'tb-dialogActions' },
+          el('header', { className: 'tb-settingsHead' },
+            el('div', { className: 'tb-settingsHeading' },
+              el('h3', { id: 'tb-settings-title', className: 'tb-settingsTitle' }, t('settings.title')),
+              el('p', { id: 'tb-settings-desc', className: 'tb-settingsIntro' }, t('settings.description'))),
+            el('button', {
+              type: 'button', className: 'tb-iconButton tb-settingsClose',
+              'aria-label': t('settings.close'), title: t('settings.close'),
+              onClick: onClose,
+            }, el(Glyph, { name: 'close', size: 15 }))),
+          el('div', { className: 'tb-settingsBody' },
+            el('label', { className: 'tb-field' },
+              el('span', { className: 'tb-fieldLabel' }, t('settings.projectRoot')),
+              el('input', {
+                ref: inputRef,
+                type: 'text', value: root, placeholder: settings?.defaultProjectRoot || '',
+                autoComplete: 'off', spellCheck: false,
+                'aria-invalid': error.length > 0,
+                'aria-describedby': error.length > 0 ? 'tb-settings-error' : undefined,
+                onChange: (event) => setRoot(event.target.value),
+              })),
+            el('p', { className: 'tb-dialogHint' }, t('settings.hint')),
+            el('dl', { className: 'tb-settingsFacts' },
+              el('dt', null, t('settings.defaultLabel')),
+              el('dd', null, settings?.defaultProjectRoot || t('meta.unknown')),
+              el('dt', null, t('settings.effective')),
+              el('dd', { 'data-settings-effective': settings?.effectiveProjectRoot ?? '' },
+                settings?.effectiveProjectRoot || t('meta.unknown'))),
+            !settings?.defaultProjectRoot
+              ? el('p', { className: 'tb-dialogError', role: 'alert' }, t('settings.defaultUnavailable'))
+              : null,
+            error.length > 0
+              ? el('div', { className: 'tb-settingsFeedback', id: 'tb-settings-error', role: 'alert' },
+                el('p', { className: 'tb-dialogError' }, error),
+                errorCode === 'path-missing'
+                  ? el('button', {
+                    type: 'button', className: 'tb-button', disabled: busy,
+                    onClick: () => { void submit(true); },
+                  }, el(Glyph, { name: 'plus', size: 12 }), t('settings.create'))
+                  : null)
+              : null,
+            note.length > 0
+              ? el('p', { className: 'tb-settingsNote', role: 'status', 'aria-live': 'polite' },
+                el(Glyph, { name: 'check', size: 12 }), note)
+              : null),
+          el('footer', { className: 'tb-settingsFoot' },
             el('button', {
               type: 'button', className: 'tb-button', disabled: busy,
               onClick: () => { void submit(false, true); },
             }, t('settings.reset')),
-            el('span', { className: 'tb-dialogSpacer' }),
-            el('button', { type: 'button', className: 'tb-button', onClick: onClose }, t('settings.cancel')),
+            el('span', { className: 'tb-settingsSpacer' }),
+            el('button', { type: 'button', className: 'tb-button', onClick: onClose }, t('settings.close')),
             el('button', { type: 'submit', className: 'tb-button tb-buttonPrimary', disabled: busy },
               busy ? el(Glyph, { name: 'spinner', size: 12 }) : null, t('settings.save')))));
     }
@@ -2510,6 +2604,7 @@ window.__ModuleLoader__.load({
       const [verifying, setVerifying] = useState(false);
       const mounted = useRef(true);
       const hasData = useRef(false);
+      const settingsButtonRef = useRef(null);
 
       const notify = useCallback((key, params) => {
         if (!mounted.current) return;
@@ -2773,6 +2868,9 @@ window.__ModuleLoader__.load({
           const result = await api.watchSettings();
           if (result.ok !== true) throw new Error('settings');
           if (mounted.current) {
+            setFiltersOpen(false);
+            setAddOpen(false);
+            setStartMenu(null);
             setWatchSettings(result.settings);
             setSettingsOpen(true);
           }
@@ -2780,6 +2878,15 @@ window.__ModuleLoader__.load({
           notify('settings.saveFailed');
         }
       }, [api, notify]);
+
+      const closeSettings = useCallback(() => {
+        setSettingsOpen(false);
+        try {
+          settingsButtonRef.current?.focus?.();
+        } catch {
+          // The button may have been replaced by a re-render.
+        }
+      }, []);
 
       const saveWatchSettings = useCallback(async (payload) => {
         try {
@@ -2842,6 +2949,17 @@ window.__ModuleLoader__.load({
           return next;
         });
       }, []);
+
+      const cardFor = (task) => el(TaskCard, {
+        key: task.sessionId, task, t,
+        expanded: expanded.has(task.sessionId),
+        busy: busy.has(task.sessionId),
+        onToggle: () => toggle(task.sessionId),
+        onOpen: () => openTask(task.sessionId),
+        onCopy: () => { void copyTask(task); },
+        onRequest: () => { void requestSummary(task.sessionId); },
+        onRefresh: manualRefresh,
+      });
 
       const updateWatchQuery = (value) => {
         setWatchQuery(value);
@@ -3167,18 +3285,12 @@ window.__ModuleLoader__.load({
               el('div', { className: 'tb-columnBody' },
                 column.tasks.length === 0
                   ? el('p', { className: 'tb-columnEmpty' }, t('column.empty'))
-                  : column.tasks.map((task) => el(TaskCard, {
-                    key: task.sessionId, task, t,
-                    expanded: expanded.has(task.sessionId),
-                    busy: busy.has(task.sessionId),
-                    onToggle: () => toggle(task.sessionId),
-                    onOpen: () => openTask(task.sessionId),
-                    onCopy: () => { void copyTask(task); },
-                    onRequest: () => { void requestSummary(task.sessionId); },
-                    onRefresh: manualRefresh,
-                  })))))) : null));
+                  : column.tasks.map((task) => cardFor(task)))))) : null));
 
-      return el('section', { className: 'tb-page', 'aria-label': t('module.board') },
+      return el('section', {
+        className: 'tb-page', 'aria-label': t('module.board'),
+        'data-settings': settingsOpen ? 'open' : undefined,
+      },
         el('header', { className: 'tb-appbar' },
           el('div', { className: 'tb-modules', role: 'tablist', 'aria-label': t('module.switchAria') },
             el('button', {
@@ -3191,8 +3303,10 @@ window.__ModuleLoader__.load({
             }, el(Glyph, { name: 'issue', size: 14 }), t('module.watch'))),
           el('div', { className: 'tb-appbarRight' },
             el('button', {
+              ref: settingsButtonRef,
               type: 'button', className: 'tb-iconButton tb-settingsButton',
               title: t('settings.open'), 'aria-label': t('settings.open'),
+              'aria-expanded': settingsOpen,
               onClick: () => { void openSettings(); },
             }, el(Glyph, { name: 'settings', size: 15 })),
             el(ProjectPicker, {
@@ -3214,10 +3328,10 @@ window.__ModuleLoader__.load({
           onClose: () => setAddOpen(false),
           onAdd: addRepo,
         }) : null,
-        settingsOpen ? el(WatchSettingsDialog, {
+        settingsOpen ? el(WatchSettingsPanel, {
           settings: watchSettings ?? watch?.settings ?? null,
           t,
-          onClose: () => setSettingsOpen(false),
+          onClose: closeSettings,
           onSave: saveWatchSettings,
         }) : null,
         note !== null ? el('div', { className: 'tb-toast', role: 'status', 'aria-live': 'polite' },
@@ -3230,7 +3344,8 @@ window.__ModuleLoader__.load({
     }
 
     const CSS = `
-.tb-page{--tb-space-1:4px;--tb-space-2:8px;--tb-space-3:12px;--tb-space-4:16px;box-sizing:border-box;width:100%;min-height:100%;padding:24px clamp(16px,3vw,40px) 48px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);font-family:var(--dsw-font-family);font-size:13px;line-height:1.45}
+.tb-page{--tb-space-1:4px;--tb-space-2:8px;--tb-space-3:12px;--tb-space-4:16px;--tb-panel-w:0px;box-sizing:border-box;width:100%;min-height:100%;padding:24px calc(var(--tb-panel-w) + clamp(16px,3vw,40px)) 48px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);font-family:var(--dsw-font-family);font-size:13px;line-height:1.45;transition:padding-right .18s ease}
+.tb-page[data-settings=open]{--tb-panel-w:400px}
 .tb-page *,.tb-page *::before,.tb-page *::after{box-sizing:border-box}
 .tb-top{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--tb-space-4);flex-wrap:wrap;margin-bottom:var(--tb-space-4)}
 .tb-heading{min-width:220px}
@@ -3567,16 +3682,29 @@ a.tb-rowTitle:hover{text-decoration:underline;text-underline-offset:2px}
 .tb-listDot[data-state=background] svg{color:var(--dsw-alias-state-warn-primary)}
 .tb-listDot[data-state=continuable] svg{color:var(--dsw-alias-state-success-primary)}
 .tb-listSummary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;line-height:var(--dsw-line-height,1.45);color:var(--dsw-alias-label-secondary)}
+.tb-settingsScrim{display:none}
+@keyframes tb-settings-in{from{transform:translateX(18px);opacity:.4}to{transform:none;opacity:1}}
+.tb-settingsPanel{position:fixed;z-index:40;top:0;right:0;bottom:0;display:flex;flex-direction:column;width:400px;max-width:100vw;border-left:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-overlay);box-shadow:-18px 0 48px color-mix(in srgb,var(--dsw-alias-label-primary) 18%,transparent);animation:tb-settings-in .18s ease-out}
+.tb-settingsHead{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--tb-space-3);padding:var(--tb-space-4) var(--tb-space-4) var(--tb-space-3);border-bottom:1px solid var(--dsw-alias-border-l1)}
+.tb-settingsHeading{display:flex;flex-direction:column;gap:var(--tb-space-1);min-width:0}
+.tb-settingsTitle{margin:0;font-size:15px;font-weight:650}
+.tb-settingsIntro{margin:0;color:var(--dsw-alias-label-tertiary);font-size:11px}
+.tb-settingsClose{flex:0 0 auto}
+.tb-settingsBody{display:flex;flex:1;flex-direction:column;gap:var(--tb-space-3);padding:var(--tb-space-4);overflow-y:auto}
+.tb-settingsFoot{display:flex;align-items:center;gap:var(--tb-space-2);padding:var(--tb-space-3) var(--tb-space-4);border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
+.tb-settingsSpacer{flex:1}
+.tb-settingsFeedback{display:flex;flex-direction:column;align-items:flex-start;gap:var(--tb-space-2)}
+.tb-settingsNote{display:flex;align-items:center;gap:6px;margin:0;color:var(--dsw-alias-state-success-primary);font-size:11px}
+@media (max-width:900px){.tb-page[data-settings=open]{--tb-panel-w:0px}.tb-settingsScrim{display:block;position:fixed;inset:0;z-index:39;background:color-mix(in srgb,var(--dsw-alias-label-primary) 16%,transparent)}.tb-settingsPanel{width:min(400px,100vw)}}
+@media (prefers-reduced-motion:reduce){.tb-page{transition:none}.tb-settingsPanel{animation:none}}
 .tb-dialog{position:fixed;z-index:40;top:12vh;left:50%;transform:translateX(-50%);width:min(460px,calc(100vw - 32px));display:flex;flex-direction:column;gap:var(--tb-space-3);padding:var(--tb-space-4);border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-overlay);box-shadow:0 24px 60px color-mix(in srgb,var(--dsw-alias-label-primary) 24%,transparent)}
 .tb-dialogTitle{margin:0;font-size:15px;font-weight:650}
 .tb-dialogHint{margin:0;color:var(--dsw-alias-label-tertiary);font-size:11px}
 .tb-dialogError{margin:0;color:var(--dsw-alias-state-error-primary);font-size:11px}
 .tb-dialogActions{display:flex;justify-content:flex-end;gap:var(--tb-space-2)}
-.tb-settingsDialog{width:min(560px,calc(100vw - 32px))}
 .tb-settingsFacts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px var(--tb-space-2);margin:0;padding:var(--tb-space-2);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1);font-size:11px}
 .tb-settingsFacts dt{color:var(--dsw-alias-label-tertiary);white-space:nowrap}
 .tb-settingsFacts dd{margin:0;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
-.tb-dialogSpacer{flex:1}
 .tb-buttonPrimary{background:var(--dsw-alias-state-business-primary);border-color:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-bg-base)}
 .tb-buttonPrimary:hover{background:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-bg-base);filter:brightness(1.05)}
 .tb-buttonPrimary:disabled{filter:none}

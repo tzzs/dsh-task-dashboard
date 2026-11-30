@@ -42,7 +42,9 @@ The core of v0.1 is the LM semantic summary. A deterministic action line tells y
 - A `Check watched items` action that finds invalid watches (missing repository,
   no GitHub remote, unreachable checkout) and offers to remove them.
 - Configurable project root with the DSH default workspace as its fallback,
-  path validation, explicit directory creation, and reset.
+  path validation (including a real write probe), explicit directory creation,
+  and reset. The setting lives in a right-side panel that leaves the board data
+  in place and closes with Escape or its own button.
 - Claim preparation: fetch an existing checkout, `gh repo clone` a missing one,
   then work in `.agents/worktrees/<task-id>` on a stable branch.
 - Chinese and English UI.
@@ -121,12 +123,16 @@ error stays in the Host log.
 
 ### Project root and worktrees
 
-The gear button opens Task Watch settings. The project root is where a missing
-checkout is cloned. Its default is the DSH default workspace
-(`<Documents>/deepseek-harness/default-workspace`) and the dialog shows that
-default, the configured value, and the effective path, with a restore action.
-The path is validated before saving: absolute, a real directory, writable, and
-creatable on request.
+The gear button opens Task Watch settings as a right-side panel. The project
+root is where a missing checkout is cloned. Its default is the DSH default
+workspace (`<Documents>/deepseek-harness/default-workspace`), and the panel shows
+that default, the configured value, and the effective path, with a restore
+action. The path is validated before saving: absolute, a real directory,
+writable (probed by writing and removing a temporary file), and creatable on
+request. A missing directory offers `Create directory`. Saving keeps the panel
+open so the new effective path and the success state are visible immediately;
+the setting is persisted to `<DSH_HOME>/task-board/watch.json` and survives a
+restart.
 
 A claim prepares work before it starts a session:
 

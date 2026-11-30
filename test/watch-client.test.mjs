@@ -11,8 +11,8 @@ const {
   boardRows, visibleRepos, repoMatchesSearch, selectionLabel, toggleRepoSelection,
   createClientApi, IssueRow, PrRow, ProjectRow, BoardList, Reviewers, ChecksChip,
   MergeChip, TaskStateChip, failureCategory, failureDetail, FailureBanner, InvalidReposPanel,
-  WatchSettingsDialog, startErrorMessageKey, WATCH_ROUTE, WATCH_REFRESH_ROUTE, WATCH_REPOS_ROUTE, WATCH_START_ROUTE,
-  WATCH_VERIFY_ROUTE, WATCH_SETTINGS_ROUTE,
+  WatchSettingsPanel, startErrorMessageKey, WATCH_ROUTE, WATCH_REFRESH_ROUTE, WATCH_REPOS_ROUTE, WATCH_START_ROUTE,
+  WATCH_VERIFY_ROUTE, WATCH_SETTINGS_ROUTE, settingsErrorKey,
 } = api
 
 const t = (key, params) => translate(zh, key, params)
@@ -595,7 +595,7 @@ test('the invalid-items panel lists the reason and removes one item', () => {
   assert.match(strings(empty).join(' '), /没有发现无效的监听项/)
 })
 
-test('the settings dialog shows the DSH default and the effective path', async () => {
+test('the settings panel shows the configured root, the DSH default, and the effective path', async () => {
   let saved = null
   let closed = 0
   const settings = {
@@ -603,34 +603,85 @@ test('the settings dialog shows the DSH default and the effective path', async (
     defaultProjectRoot: 'C:/Users/me/Documents/deepseek-harness/default-workspace',
     effectiveProjectRoot: 'C:/Users/me/Documents/deepseek-harness/default-workspace',
   }
-  const tree = WatchSettingsDialog({
+  const tree = WatchSettingsPanel({
     settings, t,
     onClose: () => { closed += 1; },
-    onSave: async (payload) => { saved = payload; return { ok: true }; },
+    onSave: async (payload) => { saved = payload; return { ok: true, settings }; },
   })
+  const panel = walk(tree).find((node) => node.type === 'form')
+  assert.equal(panel.props.role, 'dialog')
+  assert.equal(panel.props['aria-modal'], 'true')
+  assert.equal(panel.props.className, 'tb-settingsPanel')
+  const input = walk(tree).find((node) => node.type === 'input')
+  assert.equal(input.props.value, '')
+  assert.equal(input.props.placeholder, settings.defaultProjectRoot)
+  const effective = walk(tree).find((node) => node.type === 'dd' && node.props['data-settings-effective'] !== undefined)
+  assert.equal(effective.props['data-settings-effective'], settings.effectiveProjectRoot)
   const text = strings(tree).join(' | ')
   assert.match(text, /任务监听设置/)
   assert.match(text, /DSH 默认工作区/)
   assert.match(text, /default-workspace/)
   assert.match(text, /恢复默认/)
-  const form = walk(tree).find((node) => node.type === 'form')
-  form.props.onSubmit({ preventDefault() {} })
+  assert.match(text, /关闭/)
+
+  panel.props.onSubmit({ preventDefault() {} })
   await new Promise((resolve) => setImmediate(resolve))
-  assert.deepEqual(JSON.parse(JSON.stringify(saved)), { projectRoot: settings.defaultProjectRoot, create: false })
+  assert.deepEqual(JSON.parse(JSON.stringify(saved)), { projectRoot: null, create: false })
+  assert.equal(closed, 0, 'a successful save keeps the panel open so the effective path is visible')
 
   saved = null
   const reset = walk(tree).find((node) => node.type === 'button' && strings(node.children).join('') === '恢复默认')
   reset.props.onClick()
   await new Promise((resolve) => setImmediate(resolve))
   assert.deepEqual(JSON.parse(JSON.stringify(saved)), { projectRoot: null })
-  assert.equal(closed, 2)
+  assert.equal(closed, 0)
+
+  const close = walk(tree).find((node) => node.type === 'button' && node.props['aria-label'] === '关闭')
+  close.props.onClick()
+  assert.equal(closed, 1)
+})
+
+test('a configured project root starts the input at the configured value', () => {
+  const tree = WatchSettingsPanel({
+    settings: {
+      projectRoot: 'E:\\workspaces\\task-roots',
+      defaultProjectRoot: 'C:/Users/me/Documents/deepseek-harness/default-workspace',
+      effectiveProjectRoot: 'E:\\workspaces\\task-roots',
+    },
+    t,
+    onClose: () => {},
+    onSave: async () => ({ ok: true }),
+  })
+  const input = walk(tree).find((node) => node.type === 'input')
+  assert.equal(input.props.value, 'E:\\workspaces\\task-roots')
+})
+
+test('settings errors map every host code to a specific message', () => {
+  const cases = {
+    'path-missing': 'settings.pathMissing',
+    'invalid-path': 'settings.invalidPath',
+    'not-a-directory': 'settings.notDirectory',
+    'not-writable': 'settings.notWritable',
+    'create-failed': 'settings.createFailed',
+    'persist-failed': 'settings.saveFailed',
+  }
+  for (const [code, key] of Object.entries(cases)) assert.equal(settingsErrorKey(code), key)
+  assert.equal(settingsErrorKey('unexpected'), 'settings.saveFailed')
+  assert.equal(settingsErrorKey(undefined), 'settings.saveFailed')
+  for (const dictionary of [zh, en]) {
+    for (const key of Object.keys(cases).map((code) => cases[code])) {
+      assert.equal(typeof dictionary[key], 'string', key)
+    }
+  }
+  assert.notEqual(translate(zh, 'settings.pathMissing'), translate(zh, 'settings.saveFailed'))
+  assert.notEqual(translate(zh, 'settings.notWritable'), translate(zh, 'settings.saveFailed'))
 })
 
 test('every project-root string exists in both dictionaries', () => {
   const keys = [
     'settings.title', 'settings.description', 'settings.projectRoot',
     'settings.defaultLabel', 'settings.effective', 'settings.hint',
-    'settings.reset', 'settings.save', 'settings.cancel', 'settings.create',
+    'settings.reset', 'settings.save', 'settings.cancel', 'settings.close', 'settings.create',
     'settings.pathMissing', 'settings.invalidPath', 'settings.notDirectory',
     'settings.notWritable', 'settings.createFailed', 'settings.saved',
     'settings.saveFailed', 'settings.defaultUnavailable',

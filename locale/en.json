@@ -232,6 +232,7 @@
   "settings.reset": "Restore default",
   "settings.save": "Save",
   "settings.cancel": "Cancel",
+  "settings.close": "Close",
   "settings.create": "Create directory",
   "settings.pathMissing": "The directory does not exist. Create it first.",
   "settings.invalidPath": "Enter a valid absolute path.",

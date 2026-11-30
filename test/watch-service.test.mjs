@@ -618,6 +618,58 @@ test('saving a missing project root is an explicit error and can create it', asy
   }
 })
 
+test('a failed settings write is an explicit persistence error, not a fake success', async () => {
+  const root = await tempDir()
+  try {
+    const store = {
+      settings: () => ({ projectRoot: null }),
+      updateSettings: async () => { throw Object.assign(new Error('disk full'), { code: 'EIO' }) },
+    }
+    const service = createWatchService({
+      store,
+      getDefaultProjectRoot: () => '/default',
+      autoStart: false,
+    })
+    const result = await service.saveSettings({ projectRoot: root.dir })
+    assert.deepEqual(result, { ok: false, error: 'persist-failed' })
+    assert.equal((await service.saveSettings({ projectRoot: null })).error, 'persist-failed')
+  } finally {
+    await root.cleanup()
+  }
+})
+
+test('a saved project root is passed to the next claim preparation', async () => {
+  const prepared = []
+  const h = harness()
+  const { service, cleanup } = await h.make({
+    prepareRepo: async (repo, options) => {
+      prepared.push({ repo, options })
+      return {
+        ok: true,
+        repoPath: join(options.projectRoot, 'demo'),
+        worktreePath: join(options.projectRoot, 'demo', '.agents', 'worktrees', 'issue-1'),
+        branch: 'feat/issue-1',
+        cloned: true,
+        reused: false,
+      }
+    },
+  })
+  const root = await tempDir()
+  try {
+    await addAndLoad(service)
+    const saved = await service.saveSettings({ projectRoot: root.dir })
+    assert.equal(saved.ok, true)
+    const started = await service.startTask({ repoId: 'tzzs/demo', kind: 'issue', number: 1 })
+    assert.equal(started.ok, true)
+    assert.equal(prepared.length, 1)
+    assert.equal(prepared[0].options.projectRoot, root.dir)
+    assert.equal(started.sessionId, 'session-claim-1')
+  } finally {
+    await root.cleanup()
+    await cleanup()
+  }
+})
+
 test('a manual start claims the prepared worktree and saves the checkout path', async () => {
   const h = harness()
   const prepared = {
