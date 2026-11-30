@@ -2,11 +2,10 @@
 
 ## Windows 11 native
 
-Node `v24.22.3`, npm `11.17.0`.
+Node `v24.19.0`, npm `11.17.0`.
 
 ```powershell
-cd E:\workspaces\dsh-task-board
-npm ci
+cd E:\workspaces\dsh-task-board-tb-ui
 npm run typecheck
 npm test
 npm run test:client
@@ -17,24 +16,24 @@ npm run package:check
 
 Results:
 
-- `npm run typecheck`: 46 files, no syntax errors.
-- `npm test`: `265` tests, `265` passed, `0` failed.
-- `npm run test:client`: `47` tests, `47` passed, `0` failed. The client tests load the shipped `client.js` in a Node VM with a fake module loader, React, fetch, and EventSource.
-- `npm run check`: typecheck plus `265` tests, all passed.
+- `npm run typecheck`: 54 files, no syntax errors.
+- `npm test`: `282` tests, `282` passed, `0` failed.
+- `npm run test:client`: `51` tests, `51` passed, `0` failed. The client tests load the shipped `client.js` in a Node VM with a fake module loader, React, fetch, and EventSource.
+- `npm run check`: typecheck plus `282` tests, all passed.
 - `npm run release:check`: release manifest, lockfile, package metadata, and packed file whitelist are consistent.
 - `npm run package:check`: npm pack contents are clean.
 
 ## WSL Ubuntu 24.04.4 LTS
 
-Kernel `6.18.33.2-microsoft-standard-WSL2`, Node `v24.22.3`, npm `11.17.0`.
+Kernel `6.18.33.2-microsoft-standard-WSL2`, Node `v22.23.5`.
 
 ```bash
-export PATH="$HOME/.local/node-v24.22.3-linux-x64/bin:$HOME/.local/bin:$PATH"
-cd /mnt/e/workspaces/dsh-task-board
+export PATH="$HOME/.local/node/bin:$PATH"
+cd /mnt/e/workspaces/dsh-task-board-tb-ui
 npm test
 ```
 
-Result: `265` tests, `265` passed, `0` failed.
+Result: `282` tests, `282` passed, `0` failed.
 
 The first WSL run exposed one test that assumed Windows path semantics for `DSH_HOME`. The product code was correct; the assertion was not portable. The test now resolves the configured path with `node:path` on the host platform. The rerun above is the fixed result.
 
@@ -44,16 +43,18 @@ The first WSL run exposed one test that assumed Windows path semantics for `DSH_
 
 ## What the suite covers
 
-- Reducer: turn start and end, current tool, todo counts, job registration and settlement in both orders, missing settlement, duplicates, sequence gaps, failures and blocks, cancellation, empty sessions, title fallback, freshness.
+- Reducer: turn start and end, current tool, todo counts, job registration and settlement in both orders, missing settlement, duplicates, sequence gaps, failures and blocks, cancellation, empty sessions, title fallback (session title, first user message, then id), freshness.
 - Summary service: prompt inputs, route fallback, strict JSON, missing fields, invalid JSON, timeout, cancellation, provider errors, incomplete streams, secrets, truncation, confidence, 2000-token output budget, and least-effort reasoning selection.
 - Scheduler: immediate and debounced triggers, active-session refresh, one in-flight request per session, dirty re-runs, minimum interval, failure backoff, manual retry bypass, global concurrency, disposal, cancellation, timeout, status transitions.
-- Store: upsert and patch deltas, separate summary deltas, persisted summary seeding, plugin-record fold, disposal, restore truncation, subagent exclusion, ordering.
+- Store: upsert and patch deltas, separate summary deltas, persisted summary seeding, plugin-record fold, disposal, restore truncation, first-message folding, subagent exclusion, ordering.
 - Persistence: atomic writes, corrupt files, record cap, removal, redaction, environment paths.
 - HTTP and SSE: state, request fence, method checks, body limits, summary validation, snapshot and delta frames, reconnect, client cap, heartbeat, broken-client isolation.
 - Client: five columns, custom SVG state and Todo icons with decorative accessibility, search across all required fields, summary states, old-summary retention, manual retry, open-session wiring, locale parity, theme variables, long text.
+- Client settings panel: configured value vs. DSH default, placeholder, restore and save payloads, every host error code to a specific message, create-only-on-path-missing, no modal semantics.
+- Client grouping: state, source, and repository groups with counts and fixed ordering; grouping mode and collapsed keys persist through a fake storage; corrupt storage reads as empty; `none` returns the five-column board.
 - Task Watch parse: issue and PR normalization, check rollups, reviewer states, merge states, closing references, redaction, bounds, and stable gh error codes.
 - Task Watch query: the entity, state, draft, people, label, and free-text grammar, `@me` resolution, and the structured filters for both lists.
-- Task Watch store: atomic writes, corrupt files, repository caps, the seen-issue watermark, and the claim audit.
+- Task Watch store: atomic writes, corrupt files, repository caps, the seen-issue watermark, the claim audit, cross-instance read-merge-write, and a rejected write that leaves memory unchanged.
 - Task Watch gh runner: argument shape, serialized calls with spacing, sequential issue and PR reads, one stable error code, and the GraphQL quota probe.
 - Task Watch service: per-repository cache, failure isolation, retry of one repository, auto-claim baseline, auto-claim on and off, the claim backoff, live-session reuse, the claim audit, and the low-quota gate.
 - Task Watch claim: the Host Session API path with `create` plus `prompt`, the Agent registry fallback with the default model route, and the explicit failures.

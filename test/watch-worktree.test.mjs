@@ -89,6 +89,7 @@ function fixture(overrides = {}) {
     },
     access: () => {},
     mkdir: (path) => { state.paths.add(path) },
+    probe: () => {},
   })
   return { state, calls, preparer, root, repoPath }
 }

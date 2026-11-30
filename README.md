@@ -27,7 +27,11 @@ The core of v0.1 is the LM semantic summary. A deterministic action line tells y
 - Live SSE updates with reconnect and heartbeat.
 - A board view and a list view. The list row carries a state dot, the title, the
   source badge (session or GitHub number), a one-line summary, the state, and the
-  update time.
+  update time. A session title is shown when DSH has one; a title-less session
+  uses the first user message, and only an empty session falls back to its id.
+- Board grouping by repository, source (session or GitHub), or status. Each group
+  header collapses with its own count; the grouping mode and every collapsed
+  group survive a reload. The default view keeps the five status columns.
 - Task Watch: Issues, PRs, and Projects lists over watched GitHub repositories.
 - One row shows the issue state, the pull request state with its checks, and the
   DSH task state of the session started for it.
@@ -42,7 +46,9 @@ The core of v0.1 is the LM semantic summary. A deterministic action line tells y
 - A `Check watched items` action that finds invalid watches (missing repository,
   no GitHub remote, unreachable checkout) and offers to remove them.
 - Configurable project root with the DSH default workspace as its fallback,
-  path validation, explicit directory creation, and reset.
+  path validation (including a real write probe), explicit directory creation,
+  and reset. The setting lives in a right-side panel that leaves the board data
+  in place and closes with Escape or its own button.
 - Claim preparation: fetch an existing checkout, `gh repo clone` a missing one,
   then work in `.agents/worktrees/<task-id>` on a stable branch.
 - Chinese and English UI.
@@ -90,6 +96,14 @@ Each card shows the session title, project path, agent, state and reason, turn a
 
 Use the search box to match a session title, project path, session id, summary text, todo content, tool name, or job label. The connection indicator shows the live SSE state. A failed summary keeps the previous text and offers a retry. A ready summary offers manual regeneration.
 
+The `Group by` control switches the board between the five status columns and
+one list of collapsible groups. Group by repository, by source (sessions or
+GitHub), or by status. Each header shows its count and collapses on click. The
+chosen mode and the collapsed groups are stored in the browser, so the next
+visit opens the same layout.
+
+![Board grouped by repository](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-groups.png)
+
 ### Task Watch
 
 Switch the module in the top bar to `Task Watch` / `任务监听`. The module has
@@ -121,12 +135,16 @@ error stays in the Host log.
 
 ### Project root and worktrees
 
-The gear button opens Task Watch settings. The project root is where a missing
-checkout is cloned. Its default is the DSH default workspace
-(`<Documents>/deepseek-harness/default-workspace`) and the dialog shows that
-default, the configured value, and the effective path, with a restore action.
-The path is validated before saving: absolute, a real directory, writable, and
-creatable on request.
+The gear button opens Task Watch settings as a right-side panel. The project
+root is where a missing checkout is cloned. Its default is the DSH default
+workspace (`<Documents>/deepseek-harness/default-workspace`), and the panel shows
+that default, the configured value, and the effective path, with a restore
+action. The path is validated before saving: absolute, a real directory,
+writable (probed by writing and removing a temporary file), and creatable on
+request. A missing directory offers `Create directory`. Saving keeps the panel
+open so the new effective path and the success state are visible immediately;
+the setting is persisted to `<DSH_HOME>/task-board/watch.json` and survives a
+restart.
 
 A claim prepares work before it starts a session:
 
@@ -228,7 +246,9 @@ Task Watch, with real repositories:
 
 ![After removing the invalid watch](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-invalid-after.png)
 
-![Project root settings](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-settings.png)
+![Project root settings panel](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-settings.png)
+
+![A saved project root and the effective path](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-settings-saved.png)
 
 ![Prepared issue worktree](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-worktrees.png)
 

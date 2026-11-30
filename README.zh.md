@@ -25,14 +25,15 @@ v0.1 的核心是 LM 语义摘要。确定性动作行说明刚刚发生了什�
 - 摘要合并、去重、dirty 重跑、超时、取消、失败保留、手动重新生成。
 - 搜索标题、路径、Session ID、摘要、Todo、工具和 Job。
 - SSE 实时更新，支持重连和心跳。
-- 看板视图 + 列表视图。列表行包含状态点、标题、来源徽标（会话 / GitHub #n）、一行摘要、状态和更新时间。
+- 看板视图 + 列表视图。列表行包含状态点、标题、来源徽标（会话 / GitHub #n）、一行摘要、状态和更新时间。会话有标题时优先显示标题；没有标题就用首条用户消息；只有完全空的会话才回退到原始 ID。
+- 看板分组：可按仓库、来源（会话 / GitHub）或状态分组。组头显示计数并可折叠，分组方式与折叠状态在刷新后仍保留；默认仍是五列状态看板。
 - 任务监听：Issues / PRs / Projects 三个列表，读取监听中的 GitHub 仓库。
 - 同一行同时显示 Issue 状态、PR 状态（含检查结果）和对应 DSH 会话的任务状态。
 - 类 GitHub 查询语法：`is:issue`、`is:pr`、`is:open`、`is:closed`、`is:merged`、`is:draft`、`author:`、`label:`、`assignee:`、`review:` 以及自由文本。
 - 按仓库开启的自动认领，默认关闭，每次认领都有审计记录。
 - 失败横幅写清具体项目与分类原因（host、GitHub remote、仓库不存在、权限、gh 登录、gh 未安装、超时、限流、未知），给出可执行下一步，并按项目单独重试。
 - 「检查无效项」可识别已不存在 / 没有 GitHub remote / host 不可达的监听项，并逐项移除。
-- 可配置项目根目录，默认回退到 DSH 默认工作区，带路径校验、显式创建目录和恢复默认。
+- 可配置项目根目录，默认回退到 DSH 默认工作区，带路径校验（含真实写入探测）、显式创建目录和恢复默认。设置放在右侧面板里，不遮住看板数据，按 Esc 或关闭按钮收起。
 - 认领前自动准备代码：已有 checkout 就 fetch，没有就用 `gh repo clone`，然后在 `.agents/worktrees/<task-id>` 的稳定分支里开发。
 - 中文和英文界面。
 - 不修改 DSH 核心。插件只读会话事件，不写会话日志。
@@ -79,6 +80,10 @@ dsh --profile web --port 0
 
 搜索框匹配 Session 标题、项目路径、Session ID、摘要内容、Todo 内容、工具名和 Job 标签。顶部连接状态显示 SSE 是否在线。摘要失败时保留上一份摘要并显示重试。摘要可用时提供手动重新生成。
 
+「分组方式」可在五列状态看板和分组列表之间切换：按仓库、按来源（会话 / GitHub）、按状态。组头显示任务数，点击折叠或展开。分组方式和每个组的折叠状态保存在浏览器里，下次打开保持同一布局。
+
+![按仓库分组的看板](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-groups.png)
+
 ### 任务监听
 
 在顶栏切换到「任务监听」模块。下面有三个列表：`Issues`、`PRs`、`Projects`。
@@ -97,8 +102,7 @@ dsh --profile web --port 0
 
 ### 项目根目录与 worktree
 
-齿轮按钮打开任务监听设置。项目根目录是仓库不存在时 clone 的父目录，默认取 DSH
-已有的默认工作区（`<Documents>/deepseek-harness/default-workspace`）。设置页同时显示默认值、已配置值和当前生效路径，并可以恢复默认。保存前会校验路径：必须是绝对路径、真实目录、可写；目录不存在会提示并可显式创建。
+齿轮按钮从右侧打开任务监听设置面板，不遮挡看板数据，按 Esc 或关闭按钮收起。项目根目录是仓库不存在时 clone 的父目录，默认取 DSH 已有的默认工作区（`<Documents>/deepseek-harness/default-workspace`）。面板同时显示默认值、已配置值和当前生效路径，并可以恢复默认。保存前会校验路径：必须是绝对路径、真实目录、可写（会实际创建并删除一个临时探测文件）；目录不存在会提示并可显式创建。保存成功后面板保持打开，新生效路径和「设置已保存」立即可见；配置写入 `<DSH_HOME>/task-board/watch.json`，重启后仍然生效。
 
 认领前会先准备代码：
 
@@ -186,7 +190,9 @@ Host 把每个会话归约成有界事实，然后调用 `ctx.llm.prepareCall`�
 
 ![检查无效监听项：清理后](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-invalid-after.png)
 
-![项目根目录设置](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-settings.png)
+![项目根目录设置面板](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-settings.png)
+
+![保存后的项目根目录与当前生效路径](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-settings-saved.png)
 
 ![已准备的 Issue worktree](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-worktrees.png)
 

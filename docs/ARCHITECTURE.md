@@ -145,6 +145,12 @@ SSE uses a 20 second heartbeat, caps concurrent clients at 20, and closes cleanl
 
 The browser half registers `main` with key `task-board` and `sidebar.panellist` with id `task-board` and order 30. It uses the DSH slot, locale, and workspace navigation services. The board has five columns, per-column counts, search across title, path, session id, summary, todo content, and tool and job labels, a live connection indicator, and empty and offline states. A ready summary offers manual regeneration. A card can expand job and todo details even before its first summary exists.
 
+The board can group the same filtered rows by repository, source, or status. Status and source groups stay in a fixed order; repository groups appear only when they contain a row, with unmapped sessions in a final `unassigned` group. Group headers are buttons with `aria-expanded` and a count. The grouping mode and the collapsed keys are stored in `localStorage`, so a reload restores the layout; `none` keeps the original five columns.
+
+Task Watch settings render as a right-side panel rather than a modal. The page reserves the panel width on wide viewports so the data stays visible and interactive, and the panel overlays the page on narrow ones. It is non-modal: there is no scrim or focus trap, Escape closes it while focus is inside, and focus returns to the gear button. Save and restore results stay in the panel: a specific error code, a `Create directory` action for a missing path, or the saved state with the new effective path.
+
+A session title comes from the latest `session/title` event. When a session has no title, the first user message is used; a session with neither falls back to `Session <id>`. The first message is folded from the dropped restore prefix too, so truncation does not turn a titled session back into an id.
+
 Cards show the deterministic action, the LM summary, a summary status badge, todo counts, job status, the current or last tool, risk and next step when expanded, and the data-integrity markers. The deterministic text is always labeled separately and is never presented as a semantic summary.
 
 All colors come from `--dsw-alias-*` theme variables. State is conveyed by text and a glyph, not color alone. Long text is clamped in the card and available in the expanded detail or tooltip. A summary older than the task's latest event shows a stale-basis hint.

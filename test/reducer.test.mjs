@@ -245,6 +245,26 @@ test('the latest title event wins over the user-goal fallback', () => {
   assert.equal(snap(facts).title, 'Board MVP')
 })
 
+test('the first user message names a title-less session', () => {
+  const event = eventFactory()
+  const facts = factsFor([
+    event('user/message', userMessage('Fix the build first')),
+    event('user/message', userMessage('Then add a regression test')),
+  ])
+  assert.equal(snap(facts).title, 'Fix the build first')
+  assert.equal(facts.firstUserGoal, 'Fix the build first')
+  assert.equal(facts.lastUserGoal, 'Then add a regression test')
+})
+
+test('a titled session keeps its title regardless of later user messages', () => {
+  const event = eventFactory()
+  const facts = factsFor([
+    event('session/title', { title: 'Release 0.3.0', messageSeqs: [], source: { kind: 'fallback' } }),
+    event('user/message', userMessage('thanks, now something else entirely')),
+  ])
+  assert.equal(snap(facts).title, 'Release 0.3.0')
+})
+
 test('unknown events advance the sequence without changing the card', () => {
   const event = eventFactory()
   let facts = createSessionFacts(header())

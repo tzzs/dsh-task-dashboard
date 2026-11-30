@@ -234,3 +234,58 @@ test('project-root settings persist, clear to the default, and survive reload', 
     await cleanup()
   }
 })
+
+test('a watermark write from another host preserves the project root', async () => {
+  const { dir, cleanup } = await tempDir()
+  try {
+    const filePath = join(dir, 'watch.json')
+    const first = createWatchStore({ filePath, now: () => 1_000 })
+    const second = createWatchStore({ filePath, now: () => 1_000 })
+    await first.init()
+    await first.addRepo({ repo: 'tzzs/demo' })
+    await second.init()
+    await first.updateSettings({ projectRoot: 'E:\projects' })
+    const marked = await second.markSeen('tzzs/demo', [3, 1])
+    assert.equal(marked.ok, true)
+    const reloaded = createWatchStore({ filePath })
+    await reloaded.init()
+    assert.deepEqual(reloaded.settings(), { projectRoot: 'E:\projects' })
+    assert.deepEqual(reloaded.repos()[0].seenIssues, [1, 3])
+    assert.equal(reloaded.repos()[0].seenInitialized, true)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('two hosts that add different repositories keep both', async () => {
+  const { dir, cleanup } = await tempDir()
+  try {
+    const filePath = join(dir, 'watch.json')
+    const first = createWatchStore({ filePath })
+    const second = createWatchStore({ filePath })
+    await first.init()
+    await second.init()
+    assert.equal((await first.addRepo({ repo: 'tzzs/one' })).ok, true)
+    assert.equal((await second.addRepo({ repo: 'tzzs/two' })).ok, true)
+    const reloaded = createWatchStore({ filePath })
+    await reloaded.init()
+    assert.deepEqual(reloaded.repos().map((repo) => repo.id), ['tzzs/one', 'tzzs/two'])
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a rejected write leaves the in-memory setting unchanged', async () => {
+  const { dir, cleanup } = await tempDir()
+  try {
+    const blocker = join(dir, 'blocker')
+    await writeFile(blocker, 'not a directory')
+    const store = createWatchStore({ filePath: join(blocker, 'watch.json') })
+    await assert.rejects(store.updateSettings({ projectRoot: 'E:\projects' }))
+    assert.deepEqual(store.settings(), { projectRoot: null })
+    await assert.rejects(store.addRepo({ repo: 'tzzs/demo' }))
+    assert.deepEqual(store.repos(), [])
+  } finally {
+    await cleanup()
+  }
+})

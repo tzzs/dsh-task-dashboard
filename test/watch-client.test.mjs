@@ -11,8 +11,10 @@ const {
   boardRows, visibleRepos, repoMatchesSearch, selectionLabel, toggleRepoSelection,
   createClientApi, IssueRow, PrRow, ProjectRow, BoardList, Reviewers, ChecksChip,
   MergeChip, TaskStateChip, failureCategory, failureDetail, FailureBanner, InvalidReposPanel,
-  WatchSettingsDialog, startErrorMessageKey, WATCH_ROUTE, WATCH_REFRESH_ROUTE, WATCH_REPOS_ROUTE, WATCH_START_ROUTE,
-  WATCH_VERIFY_ROUTE, WATCH_SETTINGS_ROUTE,
+  WatchSettingsPanel, startErrorMessageKey, WATCH_ROUTE, WATCH_REFRESH_ROUTE, WATCH_REPOS_ROUTE, WATCH_START_ROUTE,
+  WATCH_VERIFY_ROUTE, WATCH_SETTINGS_ROUTE, settingsErrorKey, readStoredGroupBy, persistGroupBy,
+  readCollapsedGroups, persistCollapsedGroups, groupCollapseKey, toggleCollapsedGroup,
+  boardGroupId, groupBoardTasks, groupLabel, GROUP_MODES,
 } = api
 
 const t = (key, params) => translate(zh, key, params)
@@ -595,7 +597,7 @@ test('the invalid-items panel lists the reason and removes one item', () => {
   assert.match(strings(empty).join(' '), /没有发现无效的监听项/)
 })
 
-test('the settings dialog shows the DSH default and the effective path', async () => {
+test('the settings panel shows the configured root, the DSH default, and the effective path', async () => {
   let saved = null
   let closed = 0
   const settings = {
@@ -603,34 +605,162 @@ test('the settings dialog shows the DSH default and the effective path', async (
     defaultProjectRoot: 'C:/Users/me/Documents/deepseek-harness/default-workspace',
     effectiveProjectRoot: 'C:/Users/me/Documents/deepseek-harness/default-workspace',
   }
-  const tree = WatchSettingsDialog({
+  const tree = WatchSettingsPanel({
     settings, t,
     onClose: () => { closed += 1; },
-    onSave: async (payload) => { saved = payload; return { ok: true }; },
+    onSave: async (payload) => { saved = payload; return { ok: true, settings }; },
   })
+  const panel = walk(tree).find((node) => node.type === 'form')
+  assert.equal(panel.props.role, 'dialog')
+  assert.equal(panel.props['aria-modal'], undefined, 'the panel leaves the board interactive')
+  assert.equal(panel.props.className, 'tb-settingsPanel')
+  const input = walk(tree).find((node) => node.type === 'input')
+  assert.equal(input.props.value, '')
+  assert.equal(input.props.placeholder, settings.defaultProjectRoot)
+  const effective = walk(tree).find((node) => node.type === 'dd' && node.props['data-settings-effective'] !== undefined)
+  assert.equal(effective.props['data-settings-effective'], settings.effectiveProjectRoot)
   const text = strings(tree).join(' | ')
   assert.match(text, /任务监听设置/)
   assert.match(text, /DSH 默认工作区/)
   assert.match(text, /default-workspace/)
   assert.match(text, /恢复默认/)
-  const form = walk(tree).find((node) => node.type === 'form')
-  form.props.onSubmit({ preventDefault() {} })
+  assert.match(text, /关闭/)
+
+  panel.props.onSubmit({ preventDefault() {} })
   await new Promise((resolve) => setImmediate(resolve))
-  assert.deepEqual(JSON.parse(JSON.stringify(saved)), { projectRoot: settings.defaultProjectRoot, create: false })
+  assert.deepEqual(JSON.parse(JSON.stringify(saved)), { projectRoot: null, create: false })
+  assert.equal(closed, 0, 'a successful save keeps the panel open so the effective path is visible')
 
   saved = null
   const reset = walk(tree).find((node) => node.type === 'button' && strings(node.children).join('') === '恢复默认')
   reset.props.onClick()
   await new Promise((resolve) => setImmediate(resolve))
   assert.deepEqual(JSON.parse(JSON.stringify(saved)), { projectRoot: null })
-  assert.equal(closed, 2)
+  assert.equal(closed, 0)
+
+  const close = walk(tree).find((node) => node.type === 'button' && node.props['aria-label'] === '关闭')
+  close.props.onClick()
+  assert.equal(closed, 1)
+})
+
+test('a configured project root starts the input at the configured value', () => {
+  const tree = WatchSettingsPanel({
+    settings: {
+      projectRoot: 'E:\\workspaces\\task-roots',
+      defaultProjectRoot: 'C:/Users/me/Documents/deepseek-harness/default-workspace',
+      effectiveProjectRoot: 'E:\\workspaces\\task-roots',
+    },
+    t,
+    onClose: () => {},
+    onSave: async () => ({ ok: true }),
+  })
+  const input = walk(tree).find((node) => node.type === 'input')
+  assert.equal(input.props.value, 'E:\\workspaces\\task-roots')
+})
+
+test('settings errors map every host code to a specific message', () => {
+  const cases = {
+    'path-missing': 'settings.pathMissing',
+    'invalid-path': 'settings.invalidPath',
+    'not-a-directory': 'settings.notDirectory',
+    'not-writable': 'settings.notWritable',
+    'create-failed': 'settings.createFailed',
+    'persist-failed': 'settings.saveFailed',
+  }
+  for (const [code, key] of Object.entries(cases)) assert.equal(settingsErrorKey(code), key)
+  assert.equal(settingsErrorKey('unexpected'), 'settings.saveFailed')
+  assert.equal(settingsErrorKey(undefined), 'settings.saveFailed')
+  for (const dictionary of [zh, en]) {
+    for (const key of Object.keys(cases).map((code) => cases[code])) {
+      assert.equal(typeof dictionary[key], 'string', key)
+    }
+  }
+  assert.notEqual(translate(zh, 'settings.pathMissing'), translate(zh, 'settings.saveFailed'))
+  assert.notEqual(translate(zh, 'settings.notWritable'), translate(zh, 'settings.saveFailed'))
+})
+
+test('the board groups by state, source, and repository', () => {
+  const plain = (value) => JSON.parse(JSON.stringify(value))
+  const rows = [
+    {
+      task: task({ sessionId: 'a', projectPath: 'E:\\workspaces\\demo' }),
+      state: 'running', source: { kind: 'session' },
+    },
+    {
+      task: task({ sessionId: 'b', projectPath: '' }),
+      state: 'attention', source: { kind: 'github', repoId: 'tzzs/demo', number: 4, target: 'issue' },
+    },
+    {
+      task: task({ sessionId: 'c', projectPath: 'E:\\elsewhere' }),
+      state: 'continuable', source: { kind: 'session' },
+    },
+  ]
+  const repos = [{ id: 'tzzs/demo', path: 'E:\\workspaces\\demo' }]
+  assert.equal(groupBoardTasks(rows, 'none'), null)
+  assert.equal(groupBoardTasks(rows, 'mystery'), null)
+
+  const byState = groupBoardTasks(rows, 'state')
+  assert.deepEqual(plain(byState.groups.map((group) => [group.id, group.count])), [
+    ['running', 1], ['attention', 1], ['background', 0], ['continuable', 1], ['ended', 0],
+  ])
+  assert.equal(byState.groups[0].rows[0].task.sessionId, 'a')
+
+  const bySource = groupBoardTasks(rows, 'source')
+  assert.deepEqual(plain(bySource.groups.map((group) => [group.id, group.count])), [
+    ['github', 1], ['session', 2],
+  ])
+
+  const byRepo = groupBoardTasks(rows, 'repo', { repos })
+  assert.deepEqual(plain(byRepo.groups.map((group) => [group.id, group.count])), [
+    ['tzzs/demo', 2], ['unassigned', 1],
+  ])
+  assert.equal(boardGroupId(rows[0], 'repo', repos), 'tzzs/demo')
+  assert.equal(boardGroupId(rows[2], 'repo', repos), 'unassigned')
+  assert.equal(groupLabel(byRepo.groups[0], t), 'tzzs/demo')
+  assert.equal(groupLabel(byRepo.groups[1], t), '未关联仓库')
+  assert.equal(groupLabel({ kind: 'state', id: 'attention' }, t), '需要关注')
+  assert.equal(groupLabel({ kind: 'source', id: 'github' }, t), 'GitHub')
+})
+
+test('the grouping mode and collapsed groups persist across reloads', () => {
+  const plain = (value) => JSON.parse(JSON.stringify(value))
+  const map = new Map()
+  const storage = {
+    getItem: (key) => (map.has(key) ? map.get(key) : null),
+    setItem: (key, value) => { map.set(key, String(value)) },
+    removeItem: (key) => { map.delete(key) },
+  }
+  assert.equal(readStoredGroupBy(storage), 'none')
+  persistGroupBy('repo', storage)
+  assert.equal(readStoredGroupBy(storage), 'repo')
+  persistGroupBy('not-a-mode', storage)
+  assert.equal(readStoredGroupBy(storage), 'repo')
+  persistGroupBy('none', storage)
+  assert.equal(readStoredGroupBy(storage), 'none')
+
+  const collapsed = toggleCollapsedGroup({}, 'repo', 'tzzs/demo')
+  assert.deepEqual(plain(collapsed), { 'repo:tzzs/demo': true })
+  assert.equal(groupCollapseKey('repo', 'tzzs/demo'), 'repo:tzzs/demo')
+  persistCollapsedGroups(collapsed, storage)
+  assert.deepEqual(plain(readCollapsedGroups(storage)), { 'repo:tzzs/demo': true })
+  assert.deepEqual(plain(toggleCollapsedGroup(collapsed, 'repo', 'tzzs/demo')), {})
+
+  const corrupt = {
+    getItem: () => '{not json',
+  }
+  assert.deepEqual(plain(readCollapsedGroups(corrupt)), {})
+  const filtered = {
+    getItem: () => JSON.stringify({ kept: true, dropped: 1, ['x'.repeat(300)]: true }),
+  }
+  assert.deepEqual(plain(readCollapsedGroups(filtered)), { kept: true })
+  assert.deepEqual(plain(GROUP_MODES), ['none', 'repo', 'source', 'state'])
 })
 
 test('every project-root string exists in both dictionaries', () => {
   const keys = [
     'settings.title', 'settings.description', 'settings.projectRoot',
     'settings.defaultLabel', 'settings.effective', 'settings.hint',
-    'settings.reset', 'settings.save', 'settings.cancel', 'settings.create',
+    'settings.reset', 'settings.save', 'settings.cancel', 'settings.close', 'settings.create',
     'settings.pathMissing', 'settings.invalidPath', 'settings.notDirectory',
     'settings.notWritable', 'settings.createFailed', 'settings.saved',
     'settings.saveFailed', 'settings.defaultUnavailable',
