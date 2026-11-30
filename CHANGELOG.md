@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented here. Release Please updates this file.
 
+## [0.3.0](https://github.com/tzzs/dsh-task-board/compare/v0.2.3...v0.3.0) (2026-11-30)
+
+
+### Features
+
+* add Task Watch with Issues, PRs, Projects, and audited auto-claim ([#13](https://github.com/tzzs/dsh-task-board/issues/13)) ([10530eb](https://github.com/tzzs/dsh-task-board/commit/10530eb7ab8f951fd668206c130a4ef88191cad9))
+* **watch:** prepare a clone and deterministic worktree before a claim ([#19](https://github.com/tzzs/dsh-task-board/issues/19)) ([8717cc1](https://github.com/tzzs/dsh-task-board/commit/8717cc1d1de594fa669f83484b18d1d991f968ef))
+
+
+### Bug Fixes
+
+* **docs:** replace the duplicated Projects screenshot with real states ([#16](https://github.com/tzzs/dsh-task-board/issues/16)) ([35ee984](https://github.com/tzzs/dsh-task-board/commit/35ee98436824139d4a1985db1fff8a06f02f9b56))
+* **watch:** classify invalid watches correctly and add a cleanup entry ([#18](https://github.com/tzzs/dsh-task-board/issues/18)) ([0454a1f](https://github.com/tzzs/dsh-task-board/commit/0454a1f35f1c6f34aad91330ae96d7d34464fa63))
+* **watch:** name each failed project, classify the reason, and retry one at a time ([#17](https://github.com/tzzs/dsh-task-board/issues/17)) ([8822b52](https://github.com/tzzs/dsh-task-board/commit/8822b528d81e6ce9004e9b4f1d824aa666edcc05))
+
 ## [0.2.3](https://github.com/tzzs/dsh-task-board/compare/v0.2.2...v0.2.3) (2026-11-28)
 
 
