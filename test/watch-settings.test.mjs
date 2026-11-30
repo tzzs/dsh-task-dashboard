@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { tmpdir } from 'node:os'
 import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { isDefaultWorkspacePath, probeProjectRootWrite, validateProjectRoot } from '../lib/watch/settings.js'
 
 const dir = { isDirectory: () => true }
@@ -102,6 +103,17 @@ test('a directory that refuses a real write probe is not writable', () => {
     create: true,
   })
   assert.equal(created.error, 'not-writable')
+})
+
+test('the default write probe is wired into validation', () => {
+  const missing = join(tmpdir(), `dsh-task-board-probe-${process.pid}-${Date.now()}`)
+  const result = validateProjectRoot(missing, {
+    platform: process.platform === 'win32' ? 'win32' : 'linux',
+    stat: () => dir,
+    access: () => {},
+    mkdir: () => {},
+  })
+  assert.equal(result.error, 'path-missing')
 })
 
 test('the default write probe leaves no file behind', () => {

@@ -612,7 +612,7 @@ test('the settings panel shows the configured root, the DSH default, and the eff
   })
   const panel = walk(tree).find((node) => node.type === 'form')
   assert.equal(panel.props.role, 'dialog')
-  assert.equal(panel.props['aria-modal'], 'true')
+  assert.equal(panel.props['aria-modal'], undefined, 'the panel leaves the board interactive')
   assert.equal(panel.props.className, 'tb-settingsPanel')
   const input = walk(tree).find((node) => node.type === 'input')
   assert.equal(input.props.value, '')

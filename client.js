@@ -2061,32 +2061,26 @@ window.__ModuleLoader__.load({
         }
         if (typeof document === 'undefined') return undefined;
         const onKeyDown = (event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            onClose();
-            return;
-          }
-          if (event.key !== 'Tab') return;
+          if (event.key !== 'Escape') return;
           const panel = panelRef.current;
-          if (panel === null || typeof panel.querySelectorAll !== 'function') return;
-          const nodes = [...panel.querySelectorAll(
-            'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]',
-          )];
-          if (nodes.length === 0) return;
-          const first = nodes[0];
-          const last = nodes[nodes.length - 1];
-          if (event.shiftKey === true && document.activeElement === first) {
-            event.preventDefault();
-            last.focus();
-          } else if (event.shiftKey !== true && document.activeElement === last) {
-            event.preventDefault();
-            first.focus();
-          }
+          if (panel === null || typeof panel.contains !== 'function') return;
+          if (document.activeElement !== panel && panel.contains(document.activeElement) !== true) return;
+          event.preventDefault();
+          event.stopPropagation();
+          onClose();
         };
-        document.addEventListener('keydown', onKeyDown, true);
-        return () => document.removeEventListener('keydown', onKeyDown, true);
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
       }, [onClose]);
+
+      const editRoot = (value) => {
+        setRoot(value);
+        setNote('');
+        if (error.length > 0) {
+          setError('');
+          setErrorCode('');
+        }
+      };
 
       const submit = async (create = false, reset = false) => {
         if (busy) return;
@@ -2114,12 +2108,9 @@ window.__ModuleLoader__.load({
       };
 
       return el('div', null,
-        el('div', {
-          className: 'tb-settingsScrim', onClick: onClose, 'aria-hidden': true,
-        }),
         el('form', {
           ref: panelRef,
-          className: 'tb-settingsPanel', role: 'dialog', 'aria-modal': 'true',
+          className: 'tb-settingsPanel', role: 'dialog',
           'aria-labelledby': 'tb-settings-title', 'aria-describedby': 'tb-settings-desc',
           'data-panel': 'watch-settings',
           onSubmit: (event) => { event.preventDefault(); void submit(); },
@@ -2142,7 +2133,7 @@ window.__ModuleLoader__.load({
                 autoComplete: 'off', spellCheck: false,
                 'aria-invalid': error.length > 0,
                 'aria-describedby': error.length > 0 ? 'tb-settings-error' : undefined,
-                onChange: (event) => setRoot(event.target.value),
+                onChange: (event) => editRoot(event.target.value),
               })),
             el('p', { className: 'tb-dialogHint' }, t('settings.hint')),
             el('dl', { className: 'tb-settingsFacts' },
@@ -3048,6 +3039,11 @@ window.__ModuleLoader__.load({
         }
       }, []);
 
+      const openAddDialog = useCallback(() => {
+        setSettingsOpen(false);
+        setAddOpen(true);
+      }, []);
+
       const saveWatchSettings = useCallback(async (payload) => {
         try {
           const result = await api.saveWatchSettings(payload);
@@ -3322,7 +3318,7 @@ window.__ModuleLoader__.load({
             el(Glyph, { name: 'refresh', size: 13 }), t('action.retry')));
       } else if (repos.length === 0) {
         watchBody = watchEmpty(t('watch.empty.projects'), t('watch.empty.projectsBody'),
-          el('button', { type: 'button', className: 'tb-button tb-buttonPrimary', onClick: () => setAddOpen(true) },
+          el('button', { type: 'button', className: 'tb-button tb-buttonPrimary', onClick: openAddDialog },
             el(Glyph, { name: 'plus', size: 13 }), t('project.add')));
       } else if (selected.length === 0) {
         watchBody = watchEmpty(t('project.noneSelected'), t('watch.empty.body'),
@@ -3368,7 +3364,7 @@ window.__ModuleLoader__.load({
                 disabled: verifying,
               }, verifying ? el(Glyph, { name: 'spinner', size: 13 }) : el(Glyph, { name: 'warning', size: 13 }),
               t('watch.cleanup.action')),
-              el('button', { type: 'button', className: 'tb-button', onClick: () => setAddOpen(true) },
+              el('button', { type: 'button', className: 'tb-button', onClick: openAddDialog },
                 el(Glyph, { name: 'plus', size: 13 }), t('project.add')))
             : filtersTop,
           watchTab === 'projects' ? null : watchSearch,
@@ -3469,21 +3465,19 @@ window.__ModuleLoader__.load({
                     el('button', {
                       type: 'button', className: 'tb-groupHead', 'data-collapsed': collapsed,
                       'aria-expanded': !collapsed, 'aria-controls': bodyId,
-                      'aria-label': t(collapsed ? 'board.group.expand' : 'board.group.collapse', { group: label }),
+                      'aria-label': `${t(collapsed ? 'board.group.expand' : 'board.group.collapse', { group: label })} · ${t('board.group.count', { count: group.count })}`,
                       onClick: () => toggleGroup(group),
                     },
                       el(Glyph, { name: 'chevronDown', size: 13, className: 'tb-groupChevron' }),
                       group.kind === 'state'
                         ? el(StateIcon, { state: group.id, size: 13 })
                         : el(Glyph, { name: group.kind === 'repo' ? 'repo' : group.id === 'github' ? 'pr' : 'list', size: 13 }),
-                      el('h2', { className: 'tb-groupTitle' }, label),
+                      el('span', { className: 'tb-groupTitle' }, label),
                       el('span', { className: 'tb-groupCount' }, group.count)),
-                    collapsed
-                      ? null
-                      : el('div', { className: 'tb-groupBody', id: bodyId },
-                        group.rows.length === 0
-                          ? el('p', { className: 'tb-columnEmpty' }, t('column.empty'))
-                          : group.rows.map((row) => cardFor(row.task))));
+                    el('div', { className: 'tb-groupBody', id: bodyId, hidden: collapsed },
+                      group.rows.length === 0
+                        ? el('p', { className: 'tb-columnEmpty' }, t('column.empty'))
+                        : group.rows.map((row) => cardFor(row.task))));
                 }))
               : el('div', { className: 'tb-board', 'aria-label': t('board.aria', { count: boardGroup.visible }) },
                 boardGroup.columns.map((column) => el('section', {
@@ -3527,7 +3521,7 @@ window.__ModuleLoader__.load({
               t, repos, selectedIds: selectedRepos, platform,
               onToggle: (repoId) => setSelectedRepos((current) => toggleRepoSelection(current, repos, repoId)),
               onToggleAll: toggleAll,
-              onAdd: () => setAddOpen(true),
+              onAdd: openAddDialog,
               onVerify: () => { void verifyInvalid(); },
             }),
             el('span', {
@@ -3907,9 +3901,9 @@ a.tb-rowTitle:hover{text-decoration:underline;text-underline-offset:2px}
 .tb-groupTitle{margin:0;font-size:12px;font-weight:650;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 .tb-groupCount{margin-left:auto;flex:0 0 auto;min-width:20px;padding:0 var(--tb-space-2);border-radius:999px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-tertiary);font-size:11px;font-variant-numeric:tabular-nums;text-align:center}
 .tb-groupBody{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:var(--tb-space-3);padding:var(--tb-space-3);max-height:calc(100vh - 260px);overflow-y:auto;scrollbar-gutter:stable}
+.tb-groupBody[hidden]{display:none}
 .tb-groupBody .tb-card{min-width:0}
 .tb-groupBody .tb-columnEmpty{grid-column:1/-1}
-.tb-settingsScrim{display:none}
 @keyframes tb-settings-in{from{transform:translateX(18px);opacity:.4}to{transform:none;opacity:1}}
 .tb-settingsPanel{position:fixed;z-index:40;top:0;right:0;bottom:0;display:flex;flex-direction:column;width:400px;max-width:100vw;border-left:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-overlay);box-shadow:-18px 0 48px color-mix(in srgb,var(--dsw-alias-label-primary) 18%,transparent);animation:tb-settings-in .18s ease-out}
 .tb-settingsHead{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--tb-space-3);padding:var(--tb-space-4) var(--tb-space-4) var(--tb-space-3);border-bottom:1px solid var(--dsw-alias-border-l1)}
@@ -3922,7 +3916,7 @@ a.tb-rowTitle:hover{text-decoration:underline;text-underline-offset:2px}
 .tb-settingsSpacer{flex:1}
 .tb-settingsFeedback{display:flex;flex-direction:column;align-items:flex-start;gap:var(--tb-space-2)}
 .tb-settingsNote{display:flex;align-items:center;gap:6px;margin:0;color:var(--dsw-alias-state-success-primary);font-size:11px}
-@media (max-width:900px){.tb-page[data-settings=open]{--tb-panel-w:0px}.tb-settingsScrim{display:block;position:fixed;inset:0;z-index:39;background:color-mix(in srgb,var(--dsw-alias-label-primary) 16%,transparent)}.tb-settingsPanel{width:min(400px,100vw)}}
+@media (max-width:900px){.tb-page[data-settings=open]{--tb-panel-w:0px}.tb-settingsPanel{width:min(400px,100vw)}}
 @media (prefers-reduced-motion:reduce){.tb-page{transition:none}.tb-settingsPanel{animation:none}.tb-groupChevron{transition:none}}
 .tb-dialog{position:fixed;z-index:40;top:12vh;left:50%;transform:translateX(-50%);width:min(460px,calc(100vw - 32px));display:flex;flex-direction:column;gap:var(--tb-space-3);padding:var(--tb-space-4);border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-overlay);box-shadow:0 24px 60px color-mix(in srgb,var(--dsw-alias-label-primary) 24%,transparent)}
 .tb-dialogTitle{margin:0;font-size:15px;font-weight:650}

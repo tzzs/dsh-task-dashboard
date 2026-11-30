@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 import { createWatchService } from '../lib/watch/service.js'
@@ -633,6 +634,30 @@ test('a failed settings write is an explicit persistence error, not a fake succe
     const result = await service.saveSettings({ projectRoot: root.dir })
     assert.deepEqual(result, { ok: false, error: 'persist-failed' })
     assert.equal((await service.saveSettings({ projectRoot: null })).error, 'persist-failed')
+  } finally {
+    await root.cleanup()
+  }
+})
+
+test('a rejected real store write does not become the effective project root', async () => {
+  const root = await tempDir()
+  try {
+    const blocker = join(root.dir, 'blocker')
+    await writeFile(blocker, 'not a directory')
+    const store = createWatchStore({ filePath: join(blocker, 'watch.json') })
+    const service = createWatchService({
+      store,
+      getDefaultProjectRoot: () => '/default',
+      autoStart: false,
+    })
+    const result = await service.saveSettings({ projectRoot: root.dir })
+    assert.equal(result.ok, false)
+    assert.equal(result.error, 'persist-failed')
+    assert.deepEqual(service.settingsSnapshot(), {
+      projectRoot: null,
+      defaultProjectRoot: '/default',
+      effectiveProjectRoot: '/default',
+    })
   } finally {
     await root.cleanup()
   }
