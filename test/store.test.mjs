@@ -296,9 +296,37 @@ test('a truncated restore keeps the title and goal from the dropped prefix', () 
   const store = createTaskStore({ now: () => 5_000, maxRestoreEvents: 2 })
   const snapshot = store.ingestLog(header(), events, { live: false })
   assert.equal(snapshot.title, 'Long task')
+  assert.equal(store.getFacts('session-alpha')?.firstUserGoal, 'earliest goal')
   assert.equal(store.getFacts('session-alpha')?.lastUserGoal, 'earliest goal')
   assert.equal(snapshot.freshness.historyIncomplete, true)
   assert.equal(snapshot.state, 'continuable')
+})
+
+test('a truncated restore uses the earliest user message for the title', () => {
+  const event = eventFactory()
+  const events = [
+    event('user/message', userMessage('first request')),
+    event('user/message', userMessage('second request')),
+    event('turn/start', { turn: 1 }),
+    event('turn/end', { turn: 1, reason: { kind: 'completed' } }),
+  ]
+  const store = createTaskStore({ now: () => 5_000, maxRestoreEvents: 2 })
+  const snapshot = store.ingestLog(header(), events, { live: false })
+  assert.equal(snapshot.title, 'first request')
+  assert.equal(store.getFacts('session-alpha')?.firstUserGoal, 'first request')
+  assert.equal(store.getFacts('session-alpha')?.lastUserGoal, 'second request')
+})
+
+test('a restore whose first message sits in the kept tail still titles from it', () => {
+  const event = eventFactory()
+  const events = [
+    event('turn/start', { turn: 1 }),
+    event('user/message', userMessage('only request')),
+    event('turn/end', { turn: 1, reason: { kind: 'completed' } }),
+  ]
+  const store = createTaskStore({ now: () => 5_000, maxRestoreEvents: 2 })
+  const snapshot = store.ingestLog(header(), events, { live: false })
+  assert.equal(snapshot.title, 'only request')
 })
 
 test('a live reader that disappears is reported as unavailable, not as an empty session', () => {
