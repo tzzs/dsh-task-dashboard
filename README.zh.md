@@ -25,7 +25,8 @@ v0.1 的核心是 LM 语义摘要。确定性动作行说明刚刚发生了什�
 - 摘要合并、去重、dirty 重跑、超时、取消、失败保留、手动重新生成。
 - 搜索标题、路径、Session ID、摘要、Todo、工具和 Job。
 - SSE 实时更新，支持重连和心跳。
-- 看板视图 + 列表视图。列表行包含状态点、标题、来源徽标（会话 / GitHub #n）、一行摘要、状态和更新时间。
+- 看板视图 + 列表视图。列表行包含状态点、标题、来源徽标（会话 / GitHub #n）、一行摘要、状态和更新时间。会话有标题时优先显示标题；没有标题就用首条用户消息；只有完全空的会话才回退到原始 ID。
+- 看板分组：可按仓库、来源（会话 / GitHub）或状态分组。组头显示计数并可折叠，分组方式与折叠状态在刷新后仍保留；默认仍是五列状态看板。
 - 任务监听：Issues / PRs / Projects 三个列表，读取监听中的 GitHub 仓库。
 - 同一行同时显示 Issue 状态、PR 状态（含检查结果）和对应 DSH 会话的任务状态。
 - 类 GitHub 查询语法：`is:issue`、`is:pr`、`is:open`、`is:closed`、`is:merged`、`is:draft`、`author:`、`label:`、`assignee:`、`review:` 以及自由文本。
@@ -78,6 +79,10 @@ dsh --profile web --port 0
 每张卡片展示 Session 标题、项目路径、Agent、状态和原因、turn 和 step、当前或最近工具、Todo 进度、后台 Job 状态、开始和最近活跃时间、最近确定性动作，以及语义摘要。展开卡片可以看到 `currentAction`、`risk`、`nextStep`、`confidence`、生成时间、Job 明细和 Todo 列表。还没有摘要的卡片也可以展开 Job 和 Todo 明细。
 
 搜索框匹配 Session 标题、项目路径、Session ID、摘要内容、Todo 内容、工具名和 Job 标签。顶部连接状态显示 SSE 是否在线。摘要失败时保留上一份摘要并显示重试。摘要可用时提供手动重新生成。
+
+「分组方式」可在五列状态看板和分组列表之间切换：按仓库、按来源（会话 / GitHub）、按状态。组头显示任务数，点击折叠或展开。分组方式和每个组的折叠状态保存在浏览器里，下次打开保持同一布局。
+
+![按仓库分组的看板](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-groups.png)
 
 ### 任务监听
 
@@ -185,7 +190,9 @@ Host 把每个会话归约成有界事实，然后调用 `ctx.llm.prepareCall`�
 
 ![检查无效监听项：清理后](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-invalid-after.png)
 
-![项目根目录设置](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-settings.png)
+![项目根目录设置面板](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-settings.png)
+
+![保存后的项目根目录与当前生效路径](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-settings-saved.png)
 
 ![已准备的 Issue worktree](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-worktrees.png)
 

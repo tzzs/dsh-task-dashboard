@@ -12,7 +12,9 @@ const {
   createClientApi, IssueRow, PrRow, ProjectRow, BoardList, Reviewers, ChecksChip,
   MergeChip, TaskStateChip, failureCategory, failureDetail, FailureBanner, InvalidReposPanel,
   WatchSettingsPanel, startErrorMessageKey, WATCH_ROUTE, WATCH_REFRESH_ROUTE, WATCH_REPOS_ROUTE, WATCH_START_ROUTE,
-  WATCH_VERIFY_ROUTE, WATCH_SETTINGS_ROUTE, settingsErrorKey,
+  WATCH_VERIFY_ROUTE, WATCH_SETTINGS_ROUTE, settingsErrorKey, readStoredGroupBy, persistGroupBy,
+  readCollapsedGroups, persistCollapsedGroups, groupCollapseKey, toggleCollapsedGroup,
+  boardGroupId, groupBoardTasks, groupLabel, GROUP_MODES,
 } = api
 
 const t = (key, params) => translate(zh, key, params)
@@ -675,6 +677,83 @@ test('settings errors map every host code to a specific message', () => {
   }
   assert.notEqual(translate(zh, 'settings.pathMissing'), translate(zh, 'settings.saveFailed'))
   assert.notEqual(translate(zh, 'settings.notWritable'), translate(zh, 'settings.saveFailed'))
+})
+
+test('the board groups by state, source, and repository', () => {
+  const plain = (value) => JSON.parse(JSON.stringify(value))
+  const rows = [
+    {
+      task: task({ sessionId: 'a', projectPath: 'E:\\workspaces\\demo' }),
+      state: 'running', source: { kind: 'session' },
+    },
+    {
+      task: task({ sessionId: 'b', projectPath: '' }),
+      state: 'attention', source: { kind: 'github', repoId: 'tzzs/demo', number: 4, target: 'issue' },
+    },
+    {
+      task: task({ sessionId: 'c', projectPath: 'E:\\elsewhere' }),
+      state: 'continuable', source: { kind: 'session' },
+    },
+  ]
+  const repos = [{ id: 'tzzs/demo', path: 'E:\\workspaces\\demo' }]
+  assert.equal(groupBoardTasks(rows, 'none'), null)
+  assert.equal(groupBoardTasks(rows, 'mystery'), null)
+
+  const byState = groupBoardTasks(rows, 'state')
+  assert.deepEqual(plain(byState.groups.map((group) => [group.id, group.count])), [
+    ['running', 1], ['attention', 1], ['background', 0], ['continuable', 1], ['ended', 0],
+  ])
+  assert.equal(byState.groups[0].rows[0].task.sessionId, 'a')
+
+  const bySource = groupBoardTasks(rows, 'source')
+  assert.deepEqual(plain(bySource.groups.map((group) => [group.id, group.count])), [
+    ['github', 1], ['session', 2],
+  ])
+
+  const byRepo = groupBoardTasks(rows, 'repo', { repos })
+  assert.deepEqual(plain(byRepo.groups.map((group) => [group.id, group.count])), [
+    ['tzzs/demo', 2], ['unassigned', 1],
+  ])
+  assert.equal(boardGroupId(rows[0], 'repo', repos), 'tzzs/demo')
+  assert.equal(boardGroupId(rows[2], 'repo', repos), 'unassigned')
+  assert.equal(groupLabel(byRepo.groups[0], t), 'tzzs/demo')
+  assert.equal(groupLabel(byRepo.groups[1], t), '未关联仓库')
+  assert.equal(groupLabel({ kind: 'state', id: 'attention' }, t), '需要关注')
+  assert.equal(groupLabel({ kind: 'source', id: 'github' }, t), 'GitHub')
+})
+
+test('the grouping mode and collapsed groups persist across reloads', () => {
+  const plain = (value) => JSON.parse(JSON.stringify(value))
+  const map = new Map()
+  const storage = {
+    getItem: (key) => (map.has(key) ? map.get(key) : null),
+    setItem: (key, value) => { map.set(key, String(value)) },
+    removeItem: (key) => { map.delete(key) },
+  }
+  assert.equal(readStoredGroupBy(storage), 'none')
+  persistGroupBy('repo', storage)
+  assert.equal(readStoredGroupBy(storage), 'repo')
+  persistGroupBy('not-a-mode', storage)
+  assert.equal(readStoredGroupBy(storage), 'repo')
+  persistGroupBy('none', storage)
+  assert.equal(readStoredGroupBy(storage), 'none')
+
+  const collapsed = toggleCollapsedGroup({}, 'repo', 'tzzs/demo')
+  assert.deepEqual(plain(collapsed), { 'repo:tzzs/demo': true })
+  assert.equal(groupCollapseKey('repo', 'tzzs/demo'), 'repo:tzzs/demo')
+  persistCollapsedGroups(collapsed, storage)
+  assert.deepEqual(plain(readCollapsedGroups(storage)), { 'repo:tzzs/demo': true })
+  assert.deepEqual(plain(toggleCollapsedGroup(collapsed, 'repo', 'tzzs/demo')), {})
+
+  const corrupt = {
+    getItem: () => '{not json',
+  }
+  assert.deepEqual(plain(readCollapsedGroups(corrupt)), {})
+  const filtered = {
+    getItem: () => JSON.stringify({ kept: true, dropped: 1, ['x'.repeat(300)]: true }),
+  }
+  assert.deepEqual(plain(readCollapsedGroups(filtered)), { kept: true })
+  assert.deepEqual(plain(GROUP_MODES), ['none', 'repo', 'source', 'state'])
 })
 
 test('every project-root string exists in both dictionaries', () => {

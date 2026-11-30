@@ -27,7 +27,11 @@ The core of v0.1 is the LM semantic summary. A deterministic action line tells y
 - Live SSE updates with reconnect and heartbeat.
 - A board view and a list view. The list row carries a state dot, the title, the
   source badge (session or GitHub number), a one-line summary, the state, and the
-  update time.
+  update time. A session title is shown when DSH has one; a title-less session
+  uses the first user message, and only an empty session falls back to its id.
+- Board grouping by repository, source (session or GitHub), or status. Each group
+  header collapses with its own count; the grouping mode and every collapsed
+  group survive a reload. The default view keeps the five status columns.
 - Task Watch: Issues, PRs, and Projects lists over watched GitHub repositories.
 - One row shows the issue state, the pull request state with its checks, and the
   DSH task state of the session started for it.
@@ -91,6 +95,14 @@ Choose `Tasks` / `任务` in the sidebar. The board has five columns.
 Each card shows the session title, project path, agent, state and reason, turn and step, current or last tool, todo progress, background job status, start and last-active time, the latest deterministic action, and the semantic summary. Expand a card for `currentAction`, `risk`, `nextStep`, `confidence`, the generation time, job details, and the todo list. A card with no summary yet can still expand its job and todo details.
 
 Use the search box to match a session title, project path, session id, summary text, todo content, tool name, or job label. The connection indicator shows the live SSE state. A failed summary keeps the previous text and offers a retry. A ready summary offers manual regeneration.
+
+The `Group by` control switches the board between the five status columns and
+one list of collapsible groups. Group by repository, by source (sessions or
+GitHub), or by status. Each header shows its count and collapses on click. The
+chosen mode and the collapsed groups are stored in the browser, so the next
+visit opens the same layout.
+
+![Board grouped by repository](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-groups.png)
 
 ### Task Watch
 
@@ -234,7 +246,9 @@ Task Watch, with real repositories:
 
 ![After removing the invalid watch](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-invalid-after.png)
 
-![Project root settings](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-settings.png)
+![Project root settings panel](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-settings.png)
+
+![A saved project root and the effective path](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-settings-saved.png)
 
 ![Prepared issue worktree](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-worktrees.png)
 

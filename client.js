@@ -30,6 +30,9 @@ window.__ModuleLoader__.load({
       continuable: 'success',
       ended: 'muted',
     };
+    const GROUP_MODES = ['none', 'repo', 'source', 'state'];
+    const GROUP_BY_STORAGE = 'dsh-task-board:board-group-by';
+    const GROUP_COLLAPSED_STORAGE = 'dsh-task-board:board-group-collapsed';
     const SETTINGS_ERROR_KEYS = {
       'path-missing': 'settings.pathMissing',
       'invalid-path': 'settings.invalidPath',
@@ -182,6 +185,18 @@ window.__ModuleLoader__.load({
       'board.aria': '任务看板，{count} 个会话',
       'board.columns': '任务状态列',
       'board.counts': '各状态数量',
+      'board.groupBy': '分组方式',
+      'board.group.none': '不分组',
+      'board.group.repo': '仓库',
+      'board.group.source': '来源',
+      'board.group.state': '状态',
+      'board.groupsAria': '任务分组视图',
+      'board.group.expand': '展开分组 {group}',
+      'board.group.collapse': '收起分组 {group}',
+      'board.group.count': '{count} 个任务',
+      'group.source.session': '会话',
+      'group.source.github': 'GitHub',
+      'group.noRepo': '未关联仓库',
       'module.switchAria': '切换模块',
       'module.board': '任务看板',
       'module.watch': '任务监听',
@@ -566,6 +581,18 @@ window.__ModuleLoader__.load({
       'board.aria': 'Task board, {count} sessions',
       'board.columns': 'Task state columns',
       'board.counts': 'Counts by state',
+      'board.groupBy': 'Group by',
+      'board.group.none': 'No grouping',
+      'board.group.repo': 'Repository',
+      'board.group.source': 'Source',
+      'board.group.state': 'Status',
+      'board.groupsAria': 'Grouped task board',
+      'board.group.expand': 'Expand group {group}',
+      'board.group.collapse': 'Collapse group {group}',
+      'board.group.count': '{count} tasks',
+      'group.source.session': 'Sessions',
+      'group.source.github': 'GitHub',
+      'group.noRepo': 'No repository',
       'module.switchAria': 'Switch module',
       'module.board': 'Task board',
       'module.watch': 'Task watch',
@@ -1325,6 +1352,132 @@ window.__ModuleLoader__.load({
       return SETTINGS_ERROR_KEYS[code] ?? 'settings.saveFailed';
     }
 
+    function safeStorage(storage) {
+      if (storage !== undefined) return storage;
+      try {
+        return globalThis.localStorage ?? null;
+      } catch {
+        return null;
+      }
+    }
+
+    function readStoredGroupBy(storage) {
+      const seat = safeStorage(storage);
+      try {
+        const value = seat?.getItem?.(GROUP_BY_STORAGE);
+        return GROUP_MODES.includes(value) ? value : 'none';
+      } catch {
+        return 'none';
+      }
+    }
+
+    function persistGroupBy(mode, storage) {
+      const seat = safeStorage(storage);
+      if (!GROUP_MODES.includes(mode)) return;
+      try {
+        if (mode === 'none') seat?.removeItem?.(GROUP_BY_STORAGE);
+        else seat?.setItem?.(GROUP_BY_STORAGE, mode);
+      } catch {
+        // Storage can be unavailable in a private window; grouping still works.
+      }
+    }
+
+    function readCollapsedGroups(storage) {
+      const seat = safeStorage(storage);
+      try {
+        const raw = seat?.getItem?.(GROUP_COLLAPSED_STORAGE);
+        if (typeof raw !== 'string' || raw.length === 0) return {};
+        const parsed = JSON.parse(raw);
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+        const result = {};
+        for (const [key, value] of Object.entries(parsed)) {
+          if (value === true && key.length <= 240) result[key] = true;
+        }
+        return result;
+      } catch {
+        return {};
+      }
+    }
+
+    function persistCollapsedGroups(collapsed, storage) {
+      const seat = safeStorage(storage);
+      try {
+        seat?.setItem?.(GROUP_COLLAPSED_STORAGE, JSON.stringify(collapsed ?? {}));
+      } catch {
+        // See readCollapsedGroups.
+      }
+    }
+
+    function groupCollapseKey(mode, groupId) {
+      return `${mode}:${groupId}`;
+    }
+
+    function toggleCollapsedGroup(collapsed, mode, groupId) {
+      const key = groupCollapseKey(mode, groupId);
+      const next = { ...(collapsed ?? {}) };
+      if (next[key] === true) delete next[key];
+      else next[key] = true;
+      return next;
+    }
+
+    function boardGroupId(row, mode, repos) {
+      if (mode === 'state') return row.state;
+      if (mode === 'source') return row.source?.kind === 'github' ? 'github' : 'session';
+      if (row.source?.kind === 'github' && typeof row.source.repoId === 'string' && row.source.repoId.length > 0) {
+        return row.source.repoId;
+      }
+      const repo = (Array.isArray(repos) ? repos : []).find((entry) => taskInProject(row.task, entry));
+      return repo?.id ?? 'unassigned';
+    }
+
+    /**
+     * Group the already filtered, newest-first board rows. Status and source
+     * keep a stable group list; repository groups only appear when they have
+     * a visible row, and unmapped sessions collect under `unassigned` last.
+     */
+    function groupBoardTasks(rows, mode, { repos = [] } = {}) {
+      if (mode !== 'repo' && mode !== 'source' && mode !== 'state') return null;
+      const list = Array.isArray(rows) ? rows : [];
+      const buckets = new Map();
+      for (const row of list) {
+        const id = boardGroupId(row, mode, repos);
+        let bucket = buckets.get(id);
+        if (bucket === undefined) {
+          bucket = { id, kind: mode, rows: [] };
+          buckets.set(id, bucket);
+        }
+        bucket.rows.push(row);
+      }
+      let ids;
+      if (mode === 'state') ids = [...STATE_ORDER];
+      else if (mode === 'source') ids = ['github', 'session'];
+      else {
+        ids = [...buckets.keys()].sort((left, right) => {
+          if (left === 'unassigned') return 1;
+          if (right === 'unassigned') return -1;
+          return left.localeCompare(right);
+        });
+      }
+      return {
+        mode,
+        groups: ids.map((id) => {
+          const bucket = buckets.get(id);
+          return {
+            id,
+            kind: mode,
+            rows: bucket === undefined ? [] : bucket.rows,
+            count: bucket === undefined ? 0 : bucket.rows.length,
+          };
+        }),
+      };
+    }
+
+    function groupLabel(group, t) {
+      if (group.kind === 'state') return t('column.' + group.id);
+      if (group.kind === 'source') return t('group.source.' + group.id);
+      return group.id === 'unassigned' ? t('group.noRepo') : group.id;
+    }
+
     function visibleRepos(repos, selectedIds) {
       const list = Array.isArray(repos) ? repos : [];
       if (selectedIds === null || selectedIds === undefined) return list;
@@ -1572,6 +1725,7 @@ window.__ModuleLoader__.load({
         case 'check': return el('svg', common, el('path', { d: 'm5 12 4.5 4.5L19 7' }));
         case 'spinner': return el('svg', { ...common, className: 'tb-spin' }, el('circle', { cx: 12, cy: 12, r: 8, opacity: 0.25 }), el('path', { d: 'M20 12a8 8 0 0 0-8-8' }));
         case 'columns': return el('svg', common, el('rect', { x: 3, y: 4, width: 18, height: 16, rx: 2 }), el('path', { d: 'M9 4v16M15 4v16' }));
+        case 'group': return el('svg', common, el('rect', { x: 3, y: 5, width: 8, height: 5, rx: 1.5 }), el('rect', { x: 13, y: 5, width: 8, height: 5, rx: 1.5 }), el('rect', { x: 3, y: 14, width: 18, height: 5, rx: 1.5 }));
         case 'list': return el('svg', common, el('path', { d: 'M8 6h12M8 12h12M8 18h12' }), el('path', { d: 'M4 6h.01M4 12h.01M4 18h.01' }));
         case 'repo': return el('svg', common, el('path', { d: 'M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z' }), el('path', { d: 'M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5A2.5 2.5 0 0 1 4 20.5Z' }));
         case 'issue': return el('svg', common, el('circle', { cx: 12, cy: 12, r: 8 }), el('circle', { cx: 12, cy: 12, r: 2.4, fill: 'currentColor', stroke: 'none' }));
@@ -2583,6 +2737,8 @@ window.__ModuleLoader__.load({
       const [note, setNote] = useState(null);
       const [module, setModule] = useState('board');
       const [boardView, setBoardView] = useState('board');
+      const [groupBy, setGroupBy] = useState(() => readStoredGroupBy());
+      const [collapsedGroups, setCollapsedGroups] = useState(() => readCollapsedGroups());
       const [watch, setWatch] = useState(null);
       const [watchStatus, setWatchStatus] = useState('loading');
       const [selectedRepos, setSelectedRepos] = useState(null);
@@ -2712,6 +2868,10 @@ window.__ModuleLoader__.load({
       const boardList = useMemo(
         () => boardRows(tasks, claims, selectedIds, repos, query),
         [tasks, claims, selectedIds, repos, query],
+      );
+      const boardGroups = useMemo(
+        () => groupBoardTasks(boardList, groupBy, { repos }),
+        [boardList, groupBy, repos],
       );
       const attention = boardGroup.counts.attention;
       const visibleFailures = (watch?.failures ?? [])
@@ -2946,6 +3106,20 @@ window.__ModuleLoader__.load({
           const next = new Set(current);
           if (next.has(sessionId)) next.delete(sessionId);
           else next.add(sessionId);
+          return next;
+        });
+      }, []);
+
+      const changeGroupBy = useCallback((value) => {
+        const mode = GROUP_MODES.includes(value) ? value : 'none';
+        setGroupBy(mode);
+        persistGroupBy(mode);
+      }, []);
+
+      const toggleGroup = useCallback((group) => {
+        setCollapsedGroups((current) => {
+          const next = toggleCollapsedGroup(current, group.kind, group.id);
+          persistCollapsedGroups(next);
           return next;
         });
       }, []);
@@ -3260,6 +3434,15 @@ window.__ModuleLoader__.load({
                 'aria-pressed': boardView === 'list',
                 onClick: () => setBoardView('list'),
               }, el(Glyph, { name: 'list', size: 13 }), t('view.list'))),
+            boardView === 'board'
+              ? el('label', { className: 'tb-groupControl' },
+                el(Glyph, { name: 'group', size: 13 }),
+                el('span', { className: 'tb-srOnly' }, t('board.groupBy')),
+                el('select', {
+                  value: groupBy, 'aria-label': t('board.groupBy'),
+                  onChange: (event) => changeGroupBy(event.target.value),
+                }, GROUP_MODES.map((mode) => el('option', { key: mode, value: mode }, t('board.group.' + mode)))))
+              : null,
             el('button', {
               type: 'button', className: 'tb-iconButton tb-refresh',
               onClick: manualRefresh, title: t('action.refresh'), 'aria-label': t('card.refreshAria'),
@@ -3272,20 +3455,51 @@ window.__ModuleLoader__.load({
         boardEmpty,
         boardView === 'list'
           ? (boardList.length > 0 ? el(BoardList, { rows: boardList, t, onOpen: openTask }) : null)
-          : (boardGroup.visible > 0 ? el('div', { className: 'tb-board', 'aria-label': t('board.aria', { count: boardGroup.visible }) },
-            boardGroup.columns.map((column) => el('section', {
-              key: column.state, className: 'tb-column', 'data-state': column.state,
-              'aria-label': `${t('column.' + column.state)} (${column.count})`,
-            },
-              el('header', { className: 'tb-columnHead' },
-                el('span', { className: 'tb-columnGlyph', 'aria-hidden': true },
-                  el(StateIcon, { state: column.state, size: 13 })),
-                el('h2', null, t('column.' + column.state)),
-                el('span', { className: 'tb-columnCount' }, column.count)),
-              el('div', { className: 'tb-columnBody' },
-                column.tasks.length === 0
-                  ? el('p', { className: 'tb-columnEmpty' }, t('column.empty'))
-                  : column.tasks.map((task) => cardFor(task)))))) : null));
+          : (boardGroup.visible > 0
+            ? (groupBy !== 'none' && boardGroups !== null
+              ? el('div', { className: 'tb-groups', role: 'region', 'aria-label': t('board.groupsAria') },
+                boardGroups.groups.map((group) => {
+                  const collapsed = collapsedGroups[groupCollapseKey(group.kind, group.id)] === true;
+                  const label = groupLabel(group, t);
+                  const bodyId = `tb-group-${group.kind}-${String(group.id).replace(/[^A-Za-z0-9_-]/g, '-')}`;
+                  return el('section', {
+                    key: group.id, className: 'tb-group',
+                    'data-group': group.id, 'data-kind': group.kind,
+                  },
+                    el('button', {
+                      type: 'button', className: 'tb-groupHead', 'data-collapsed': collapsed,
+                      'aria-expanded': !collapsed, 'aria-controls': bodyId,
+                      'aria-label': t(collapsed ? 'board.group.expand' : 'board.group.collapse', { group: label }),
+                      onClick: () => toggleGroup(group),
+                    },
+                      el(Glyph, { name: 'chevronDown', size: 13, className: 'tb-groupChevron' }),
+                      group.kind === 'state'
+                        ? el(StateIcon, { state: group.id, size: 13 })
+                        : el(Glyph, { name: group.kind === 'repo' ? 'repo' : group.id === 'github' ? 'pr' : 'list', size: 13 }),
+                      el('h2', { className: 'tb-groupTitle' }, label),
+                      el('span', { className: 'tb-groupCount' }, group.count)),
+                    collapsed
+                      ? null
+                      : el('div', { className: 'tb-groupBody', id: bodyId },
+                        group.rows.length === 0
+                          ? el('p', { className: 'tb-columnEmpty' }, t('column.empty'))
+                          : group.rows.map((row) => cardFor(row.task))));
+                }))
+              : el('div', { className: 'tb-board', 'aria-label': t('board.aria', { count: boardGroup.visible }) },
+                boardGroup.columns.map((column) => el('section', {
+                  key: column.state, className: 'tb-column', 'data-state': column.state,
+                  'aria-label': `${t('column.' + column.state)} (${column.count})`,
+                },
+                  el('header', { className: 'tb-columnHead' },
+                    el('span', { className: 'tb-columnGlyph', 'aria-hidden': true },
+                      el(StateIcon, { state: column.state, size: 13 })),
+                    el('h2', null, t('column.' + column.state)),
+                    el('span', { className: 'tb-columnCount' }, column.count)),
+                  el('div', { className: 'tb-columnBody' },
+                    column.tasks.length === 0
+                      ? el('p', { className: 'tb-columnEmpty' }, t('column.empty'))
+                      : column.tasks.map((task) => cardFor(task)))))))
+            : null));
 
       return el('section', {
         className: 'tb-page', 'aria-label': t('module.board'),
@@ -3682,6 +3896,19 @@ a.tb-rowTitle:hover{text-decoration:underline;text-underline-offset:2px}
 .tb-listDot[data-state=background] svg{color:var(--dsw-alias-state-warn-primary)}
 .tb-listDot[data-state=continuable] svg{color:var(--dsw-alias-state-success-primary)}
 .tb-listSummary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;line-height:var(--dsw-line-height,1.45);color:var(--dsw-alias-label-secondary)}
+.tb-groupControl{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 var(--tb-space-2);border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-tertiary)}
+.tb-groupControl select{height:28px;border:0;outline:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:11px;cursor:pointer}
+.tb-groups{display:flex;flex-direction:column;gap:var(--tb-space-4)}
+.tb-group{border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);overflow:hidden}
+.tb-groupHead{display:flex;align-items:center;gap:var(--tb-space-2);width:100%;padding:var(--tb-space-2) var(--tb-space-3);border:0;background:var(--dsw-alias-bg-layer-2);color:inherit;font:inherit;cursor:pointer;text-align:left}
+.tb-groupHead:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.tb-groupChevron{flex:0 0 auto;color:var(--dsw-alias-label-tertiary);transition:transform .15s ease}
+.tb-groupHead[aria-expanded=false] .tb-groupChevron{transform:rotate(-90deg)}
+.tb-groupTitle{margin:0;font-size:12px;font-weight:650;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.tb-groupCount{margin-left:auto;flex:0 0 auto;min-width:20px;padding:0 var(--tb-space-2);border-radius:999px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-tertiary);font-size:11px;font-variant-numeric:tabular-nums;text-align:center}
+.tb-groupBody{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:var(--tb-space-3);padding:var(--tb-space-3);max-height:calc(100vh - 260px);overflow-y:auto;scrollbar-gutter:stable}
+.tb-groupBody .tb-card{min-width:0}
+.tb-groupBody .tb-columnEmpty{grid-column:1/-1}
 .tb-settingsScrim{display:none}
 @keyframes tb-settings-in{from{transform:translateX(18px);opacity:.4}to{transform:none;opacity:1}}
 .tb-settingsPanel{position:fixed;z-index:40;top:0;right:0;bottom:0;display:flex;flex-direction:column;width:400px;max-width:100vw;border-left:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-overlay);box-shadow:-18px 0 48px color-mix(in srgb,var(--dsw-alias-label-primary) 18%,transparent);animation:tb-settings-in .18s ease-out}
@@ -3696,7 +3923,7 @@ a.tb-rowTitle:hover{text-decoration:underline;text-underline-offset:2px}
 .tb-settingsFeedback{display:flex;flex-direction:column;align-items:flex-start;gap:var(--tb-space-2)}
 .tb-settingsNote{display:flex;align-items:center;gap:6px;margin:0;color:var(--dsw-alias-state-success-primary);font-size:11px}
 @media (max-width:900px){.tb-page[data-settings=open]{--tb-panel-w:0px}.tb-settingsScrim{display:block;position:fixed;inset:0;z-index:39;background:color-mix(in srgb,var(--dsw-alias-label-primary) 16%,transparent)}.tb-settingsPanel{width:min(400px,100vw)}}
-@media (prefers-reduced-motion:reduce){.tb-page{transition:none}.tb-settingsPanel{animation:none}}
+@media (prefers-reduced-motion:reduce){.tb-page{transition:none}.tb-settingsPanel{animation:none}.tb-groupChevron{transition:none}}
 .tb-dialog{position:fixed;z-index:40;top:12vh;left:50%;transform:translateX(-50%);width:min(460px,calc(100vw - 32px));display:flex;flex-direction:column;gap:var(--tb-space-3);padding:var(--tb-space-4);border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-overlay);box-shadow:0 24px 60px color-mix(in srgb,var(--dsw-alias-label-primary) 24%,transparent)}
 .tb-dialogTitle{margin:0;font-size:15px;font-weight:650}
 .tb-dialogHint{margin:0;color:var(--dsw-alias-label-tertiary);font-size:11px}
