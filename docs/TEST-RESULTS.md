@@ -18,9 +18,9 @@ npm run package:check
 Results:
 
 - `npm run typecheck`: 46 files, no syntax errors.
-- `npm test`: `237` tests, `237` passed, `0` failed.
-- `npm run test:client`: `44` tests, `44` passed, `0` failed. The client tests load the shipped `client.js` in a Node VM with a fake module loader, React, fetch, and EventSource.
-- `npm run check`: typecheck plus `237` tests, all passed.
+- `npm test`: `265` tests, `265` passed, `0` failed.
+- `npm run test:client`: `47` tests, `47` passed, `0` failed. The client tests load the shipped `client.js` in a Node VM with a fake module loader, React, fetch, and EventSource.
+- `npm run check`: typecheck plus `265` tests, all passed.
 - `npm run release:check`: release manifest, lockfile, package metadata, and packed file whitelist are consistent.
 - `npm run package:check`: npm pack contents are clean.
 
@@ -34,13 +34,13 @@ cd /mnt/e/workspaces/dsh-task-board
 npm test
 ```
 
-Result: `237` tests, `237` passed, `0` failed.
+Result: `265` tests, `265` passed, `0` failed.
 
 The first WSL run exposed one test that assumed Windows path semantics for `DSH_HOME`. The product code was correct; the assertion was not portable. The test now resolves the configured path with `node:path` on the host platform. The rerun above is the fixed result.
 
 ## Release packaging
 
-`npm pack --dry-run` produces a 31-file tarball of about 95.3 kB. It contains `index.js`, `client.js`, `lib/`, `locale/`, `icon.svg`, `cordis.patch.yml`, both READMEs, `LICENSE`, `CHANGELOG.md`, and `package.json`. It contains no tests, docs, scripts, workflows, screenshots, or local state. `npm publish --dry-run --access public` completed against the local npm registry configuration; the real publish needs the `NPM_TOKEN` secret.
+`npm pack --dry-run` produces a 33-file tarball of about 105.5 kB. It contains `index.js`, `client.js`, `lib/`, `locale/`, `icon.svg`, `cordis.patch.yml`, both READMEs, `LICENSE`, `CHANGELOG.md`, and `package.json`. It contains no tests, docs, scripts, workflows, screenshots, or local state. `npm publish --dry-run --access public` completed against the local npm registry configuration; the real publish needs the `NPM_TOKEN` secret.
 
 ## What the suite covers
 
@@ -59,6 +59,7 @@ The first WSL run exposed one test that assumed Windows path semantics for `DSH_
 - Task Watch claim: the Host Session API path with `create` plus `prompt`, the Agent registry fallback with the default model route, and the explicit failures.
 - Task Watch client: query grammar parity, filters, the issue and PR state chains, project aggregates, the board source badge, project filtering, the row renderers, the watch routes, the filters-panel value mapping, and the Host error code on a rejected action.
 - Task Watch failure banner: failure-code classification including 404 versus 401/403 and rate limits, GitHub remote parsing, the local checkout probe (missing path, missing git, no remote, remote mismatch), three healthy repositories plus one failure, a retry that touches only the failed repository, the folded banner, per-row retry and focus actions, project-row highlight, the expandable raw reason for unknown failures, and every reason and next-step string in both languages.
+- Task Watch project root and worktrees: absolute/relative/missing/file/unwritable path validation, explicit directory creation, the DSH default workspace leaf, settings persistence and reset, existing checkout fetch, missing checkout clone through gh, idempotent clone reuse, non-git and wrong-origin conflicts, stable issue/PR worktree and branch names, worktree reuse and conflict, prepared worktree passed to the session with the checkout path saved, auto-claim using the prepared worktree, and preparation failures blocking the claim.
 - Task Watch cleanup: the verify route lists only invalid watches (404, no remote, unreachable host) and skips healthy, limited, and rate-limited entries; the invalid-items panel lists the reason and removes one item; a temp store leaves a DSH_HOME watch file byte-identical; the store refuses the real DSH home under the test runner.
 - Task Watch regression coverage from the pre-merge review: a store write that lands before init cannot wipe the repository list, enabling auto-claim before the first successful load cannot release the backlog, two concurrent starts share one session, a watermark write failure keeps the fetched rows, a failed repository save is reported, a prompt failure keeps its session in the audit, and the timed refresh is cleared on dispose.
 - Host: route registration, live session ingest, event forwarding, archive events, cleanup.

@@ -571,3 +571,115 @@ test('the self-check lists only repositories that are actually invalid', async (
     await cleanup()
   }
 })
+
+test('the settings snapshot exposes the DSH default and a configured root', async () => {
+  const h = harness()
+  const { service, cleanup } = await h.make({
+    getDefaultProjectRoot: () => 'E:\Users\me\Documents\deepseek-harness\default-workspace',
+  })
+  const projectRoot = await tempDir()
+  try {
+    assert.deepEqual(service.settingsSnapshot(), {
+      projectRoot: null,
+      defaultProjectRoot: 'E:\Users\me\Documents\deepseek-harness\default-workspace',
+      effectiveProjectRoot: 'E:\Users\me\Documents\deepseek-harness\default-workspace',
+    })
+    const saved = await service.saveSettings({ projectRoot: projectRoot.dir })
+    assert.equal(saved.ok, true)
+    assert.equal(saved.settings.projectRoot, projectRoot.dir)
+    assert.equal(saved.settings.effectiveProjectRoot, projectRoot.dir)
+    const reset = await service.saveSettings({ projectRoot: null })
+    assert.equal(reset.ok, true)
+    assert.equal(reset.settings.effectiveProjectRoot, 'E:\Users\me\Documents\deepseek-harness\default-workspace')
+  } finally {
+    await projectRoot.cleanup()
+    await cleanup()
+  }
+})
+
+test('saving a missing project root is an explicit error and can create it', async () => {
+  const h = harness()
+  const { service, cleanup } = await h.make()
+  const parent = await tempDir()
+  try {
+    const missingPath = join(parent.dir, 'missing-root')
+    const missing = await service.saveSettings({ projectRoot: missingPath })
+    assert.equal(missing.ok, false)
+    assert.equal(missing.error, 'path-missing')
+    const created = await service.saveSettings({ projectRoot: missingPath, create: true })
+    assert.equal(created.ok, true)
+    assert.equal(created.settings.projectRoot, missingPath)
+    const invalid = await service.saveSettings({ projectRoot: 'relative/path' })
+    assert.equal(invalid.ok, false)
+    assert.equal(invalid.error, 'invalid-path')
+  } finally {
+    await parent.cleanup()
+    await cleanup()
+  }
+})
+
+test('a manual start claims the prepared worktree and saves the checkout path', async () => {
+  const h = harness()
+  const prepared = {
+    ok: true,
+    repoPath: 'E:\projects\demo',
+    worktreePath: 'E:\projects\demo\.agents\worktrees\issue-2',
+    branch: 'feat/issue-2',
+    cloned: true,
+    reused: false,
+  }
+  const { service, store, cleanup } = await h.make({ prepareRepo: async () => prepared })
+  try {
+    await addAndLoad(service)
+    const result = await service.startTask({ repoId: 'tzzs/demo', kind: 'issue', number: 2 })
+    assert.equal(result.ok, true)
+    assert.equal(h.starts.length, 1)
+    assert.equal(h.starts[0].repo.path, prepared.worktreePath)
+    assert.equal(h.starts[0].repo.checkoutPath, prepared.repoPath)
+    assert.equal(h.starts[0].repo.branch, 'feat/issue-2')
+    assert.equal(store.repos()[0].path, prepared.repoPath)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a preparation failure blocks the claim with the preparation error', async () => {
+  const h = harness()
+  const { service, cleanup } = await h.make({
+    prepareRepo: async () => ({ ok: false, error: 'worktree-conflict' }),
+  })
+  try {
+    await addAndLoad(service)
+    const result = await service.startTask({ repoId: 'tzzs/demo', kind: 'issue', number: 2 })
+    assert.deepEqual(result, { ok: false, error: 'worktree-conflict' })
+    assert.equal(h.starts.length, 0)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('auto-claim starts the session in the prepared worktree', async () => {
+  const h = harness()
+  const prepared = {
+    ok: true,
+    repoPath: 'E:\projects\demo',
+    worktreePath: 'E:\projects\demo\.agents\worktrees\issue-3',
+    branch: 'feat/issue-3',
+    cloned: false,
+    reused: false,
+  }
+  const { service, cleanup } = await h.make({
+    prepareRepo: async () => prepared,
+    autoStart: false,
+  })
+  try {
+    await addAndLoad(service, 'tzzs/demo', { autoClaim: true })
+    h.data.get('tzzs/demo').issues.push(issueRow(3))
+    await service.refresh('tzzs/demo')
+    assert.equal(h.starts.length, 1)
+    assert.equal(h.starts[0].trigger, 'auto')
+    assert.equal(h.starts[0].repo.path, prepared.worktreePath)
+  } finally {
+    await cleanup()
+  }
+})

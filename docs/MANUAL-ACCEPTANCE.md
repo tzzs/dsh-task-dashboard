@@ -138,6 +138,8 @@ Live verification in the same desktop profile produced two consecutive automatic
 | 12. A claim is auditable even when its prompt fails | Pass | The Host returns the created session on a prompt failure and records it in `watch.json`; covered by a regression test. |
 | 13. No merge path exists | Pass | The plugin invokes no merge operation; the claim prompt explicitly forbids merging. |
 | 14. gh quota exhaustion is named and waits for the reset | Pass | The live run reached GitHub's shared GraphQL limit; the plugin showed `rate-limited` instead of failing silently. Calls are serialized and the remaining points are read before a refresh. |
+| 15. Project root settings show the DSH default, validate, create, and reset | Pass | `docs/screenshots/watch-settings.png`: the default is `C:\Users\itanz\OneDrive\文档\deepseek-harness\default-workspace`, the effective path is visible, and the reset action is present. The dialog was opened from the gear button in the real DSH web profile. |
+| 16. Claim preparation fetches an existing checkout and creates a stable worktree | Pass | `docs/screenshots/watch-worktrees.png`: `git worktree list` shows `E:/workspaces/dsh-git/.agents/worktrees/issue-2` on `feat/issue-2`. The same `prepare` entry is used by manual Start and auto-claim; auto-claim coverage is in the test suite because no new GitHub issue was created during acceptance. |
 
 ### Probe sessions
 
@@ -175,6 +177,10 @@ The acceptance run created two DSH sessions through the watch actions:
   repository as `仓库不存在` with a Remove action.
 - `docs/screenshots/watch-invalid-after.png`: the same page after removal, with
   no failure banner and three connected repositories.
+- `docs/screenshots/watch-settings.png`: the project-root settings dialog with
+  the DSH default, effective path, reset, and save actions.
+- `docs/screenshots/watch-worktrees.png`: the prepared `issue-2` worktree on
+  `feat/issue-2` in the real `dsh-git` checkout.
 - `docs/screenshots/desktop-sidebar.png`: the restarted DSH desktop app with
   the Task sidebar entry and the board.
 
@@ -196,6 +202,8 @@ Every acceptance screenshot is a distinct capture. `watch-projects.png` and
 | `watch-disconnected.png` | `f3b0f3baeb2575ae3188809137ed2712` | One failed source selected, row highlighted, per-row Retry |
 | `watch-invalid-before.png` | `5f2b5c10da967c4f91d14c52c55c6dba` | Self-check lists the 404 watch as 仓库不存在, with Remove |
 | `watch-invalid-after.png` | `5700ddae9081983546ca5da3a1a0f374` | After removal: no banner, three connected repositories |
+| `watch-settings.png` | `04a0d91955efb5f2edaa4f4046d22edc` | Project-root settings with the DSH default |
+| `watch-worktrees.png` | `6a7e29d6a851e56666bbf3f603ef2312` | `issue-2` worktree on `feat/issue-2` |
 | `desktop-sidebar.png` | `679dd5289db030b594d1ebf59753303e` | Desktop DSH sidebar entry |
 
 ### Source of the stray watch entry

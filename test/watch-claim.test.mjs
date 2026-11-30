@@ -167,3 +167,14 @@ test('a prompt failure still reports the created session so it can be audited', 
   assert.equal(result.error, 'prompt-failed')
   assert.equal(result.sessionId, 'session-made')
 })
+
+test('the claim message names the prepared worktree and branch', () => {
+  const message = claimMessage({
+    repo: { ...repo, path: 'E:/projects/demo/.agents/worktrees/issue-2', checkoutPath: 'E:/projects/demo', branch: 'feat/issue-2' },
+    kind: 'issue', number: 2, title: 'Add export',
+  }, { randomId: () => 'message-worktree' })
+  const text = message.content[0].text
+  assert.match(text, /Repository checkout: E:\/projects\/demo/)
+  assert.match(text, /Worktree: E:\/projects\/demo\/\.agents\/worktrees\/issue-2/)
+  assert.match(text, /Branch: feat\/issue-2/)
+})

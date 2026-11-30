@@ -32,6 +32,8 @@ v0.1 的核心是 LM 语义摘要。确定性动作行说明刚刚发生了什�
 - 按仓库开启的自动认领，默认关闭，每次认领都有审计记录。
 - 失败横幅写清具体项目与分类原因（host、GitHub remote、仓库不存在、权限、gh 登录、gh 未安装、超时、限流、未知），给出可执行下一步，并按项目单独重试。
 - 「检查无效项」可识别已不存在 / 没有 GitHub remote / host 不可达的监听项，并逐项移除。
+- 可配置项目根目录，默认回退到 DSH 默认工作区，带路径校验、显式创建目录和恢复默认。
+- 认领前自动准备代码：已有 checkout 就 fetch，没有就用 `gh repo clone`，然后在 `.agents/worktrees/<task-id>` 的稳定分支里开发。
 - 中文和英文界面。
 - 不修改 DSH 核心。插件只读会话事件，不写会话日志。
 
@@ -92,6 +94,20 @@ dsh --profile web --port 0
 `Filters` 弹层放结构化筛选，查询框支持 `is:issue`、`is:pr`、`is:open`、`is:closed`、`is:merged`、`is:draft`、`author:`、`label:`、`assignee:`、`review:` 和自由文本。Start 通过 DSH 自带的 Session API 开会话，因此走的是正常的 agent 循环，使用 profile 的模型和权限。
 
 某个仓库加载失败不会影响其它仓库的数据。列表上方的横幅会逐条写清失败项目、分类原因和下一步，例如「ModUI 加载失败 · 未找到 GitHub remote」加「在项目里添加 GitHub remote」。最多显示 3 条，其余折叠成「查看全部 N 条」。每行只重试自己的仓库。点项目名会跳到 Projects 页并高亮那一行。原始 gh 或 git 错误只留在 Host 日志里。
+
+### 项目根目录与 worktree
+
+齿轮按钮打开任务监听设置。项目根目录是仓库不存在时 clone 的父目录，默认取 DSH
+已有的默认工作区（`<Documents>/deepseek-harness/default-workspace`）。设置页同时显示默认值、已配置值和当前生效路径，并可以恢复默认。保存前会校验路径：必须是绝对路径、真实目录、可写；目录不存在会提示并可显式创建。
+
+认领前会先准备代码：
+
+- 本地已有 checkout → 只 fetch，不 clone；
+- 目录不存在 → 用 `gh repo clone` 克隆到 `<项目根目录>/<仓库名>`；
+- 会话在 `<repo>/.agents/worktrees/<task-id>` 里运行，分支固定为
+  `feat/issue-<n>`、`review/pr-<n>`、`fix/pr-<n>` 或 `feat/pr-<n>`。
+
+已存在但不是 Git 仓库的目录不会被覆盖；已经是同一仓库时直接复用，因此重复认领是幂等的。
 
 ### 自动认领
 
@@ -169,6 +185,11 @@ Host 把每个会话归约成有界事实，然后调用 `ctx.llm.prepareCall`�
 ![检查无效监听项：清理前](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-invalid-before.png)
 
 ![检查无效监听项：清理后](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-invalid-after.png)
+
+![项目根目录设置](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-settings.png)
+
+![已准备的 Issue worktree](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-worktrees.png)
+
 
 ## 开发
 

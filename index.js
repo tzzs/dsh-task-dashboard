@@ -19,6 +19,8 @@ import { createGhRunner } from './lib/watch/gh.js'
 import { createLocalProbe } from './lib/watch/local.js'
 import { createWatchService } from './lib/watch/service.js'
 import { createWatchStore } from './lib/watch/store.js'
+import { createWorktreePreparer } from './lib/watch/worktree.js'
+import { isDefaultWorkspacePath } from './lib/watch/settings.js'
 
 export const name = 'task-board'
 export const inject = ['webServer', 'sessions', 'llm', 'connection']
@@ -53,6 +55,11 @@ export function apply(ctx) {
       return false
     }
   }
+  const defaultProjectRoot = () => {
+    const workspaces = safeGet(ctx, 'workspaceRegistry')?.list?.() ?? []
+    const found = workspaces.find((workspace) => isDefaultWorkspacePath(workspace.path))
+    return typeof found?.path === 'string' ? found.path : ''
+  }
   const store = createTaskStore({ isArchived: isArchivedSession })
   const persistence = createSummaryPersistence({ logger })
   const summarize = createSummaryService({ ctx, logger })
@@ -73,6 +80,8 @@ export function apply(ctx) {
     store: watchStore,
     gh: createGhRunner(),
     probeLocal: createLocalProbe().probe,
+    getDefaultProjectRoot: defaultProjectRoot,
+    prepareRepo: createWorktreePreparer().prepare,
     claimer: createClaimer({
       getSessionController: () => safeGet(ctx, 'sessionController'),
       getAgents: () => safeGet(ctx, 'agents'),
@@ -121,6 +130,10 @@ export function apply(ctx) {
       disposers.push(ctx.webServer.register({ kind: 'exact', path: ROUTES.watchRepos, handler: routes.watchRepos }))
       disposers.push(ctx.webServer.register({ kind: 'exact', path: ROUTES.watchStart, handler: routes.watchStart }))
       disposers.push(ctx.webServer.register({ kind: 'exact', path: ROUTES.watchVerify, handler: routes.watchVerify }))
+      disposers.push(ctx.webServer.register({
+        kind: 'exact', path: ROUTES.watchSettings,
+        handler: (req, res) => (req.method === 'GET' ? routes.watchSettingsGet(req, res) : routes.watchSettings(req, res)),
+      }))
     } catch (error) {
       for (const dispose of disposers) dispose()
       routes.dispose()
