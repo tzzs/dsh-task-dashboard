@@ -41,6 +41,10 @@ The core of v0.1 is the LM semantic summary. A deterministic action line tells y
   time.
 - A `Check watched items` action that finds invalid watches (missing repository,
   no GitHub remote, unreachable checkout) and offers to remove them.
+- Configurable project root with the DSH default workspace as its fallback,
+  path validation, explicit directory creation, and reset.
+- Claim preparation: fetch an existing checkout, `gh repo clone` a missing one,
+  then work in `.agents/worktrees/<task-id>` on a stable branch.
 - Chinese and English UI.
 - No DSH core changes. The plugin reads session events and never writes them.
 
@@ -114,6 +118,26 @@ step, for example `ModUI failed to load · No GitHub remote` with
 the rest into `View all N`. Every row retries only its own repository. Clicking
 a project name opens the Projects tab and highlights that row. The raw gh or git
 error stays in the Host log.
+
+### Project root and worktrees
+
+The gear button opens Task Watch settings. The project root is where a missing
+checkout is cloned. Its default is the DSH default workspace
+(`<Documents>/deepseek-harness/default-workspace`) and the dialog shows that
+default, the configured value, and the effective path, with a restore action.
+The path is validated before saving: absolute, a real directory, writable, and
+creatable on request.
+
+A claim prepares work before it starts a session:
+
+- an existing checkout is fetched;
+- a missing checkout is cloned with `gh repo clone` into
+  `<projectRoot>/<repo-name>`;
+- the session runs in `<repo>/.agents/worktrees/<task-id>` on a stable branch:
+  `feat/issue-<n>`, `review/pr-<n>`, `fix/pr-<n>`, or `feat/pr-<n>`.
+
+A directory that is not a git repository is never overwritten. If it already is
+the same repository it is reused, so repeated claims are idempotent.
 
 ### Auto-claim
 
@@ -203,6 +227,11 @@ Task Watch, with real repositories:
 ![Check watched items, before cleanup](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-invalid-before.png)
 
 ![After removing the invalid watch](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-invalid-after.png)
+
+![Project root settings](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-settings.png)
+
+![Prepared issue worktree](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-worktrees.png)
+
 
 ## Development
 

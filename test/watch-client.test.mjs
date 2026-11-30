@@ -11,7 +11,8 @@ const {
   boardRows, visibleRepos, repoMatchesSearch, selectionLabel, toggleRepoSelection,
   createClientApi, IssueRow, PrRow, ProjectRow, BoardList, Reviewers, ChecksChip,
   MergeChip, TaskStateChip, failureCategory, failureDetail, FailureBanner, InvalidReposPanel,
-  WATCH_ROUTE, WATCH_REFRESH_ROUTE, WATCH_REPOS_ROUTE, WATCH_START_ROUTE, WATCH_VERIFY_ROUTE,
+  WatchSettingsDialog, startErrorMessageKey, WATCH_ROUTE, WATCH_REFRESH_ROUTE, WATCH_REPOS_ROUTE, WATCH_START_ROUTE,
+  WATCH_VERIFY_ROUTE, WATCH_SETTINGS_ROUTE,
 } = api
 
 const t = (key, params) => translate(zh, key, params)
@@ -359,8 +360,11 @@ test('the watch API hits the five exact routes with JSON bodies', async () => {
   await client.updateWatchRepo({ action: 'remove', repoId: 'tzzs/demo' })
   await client.startWatchTask({ repoId: 'tzzs/demo', kind: 'issue', number: 2, mode: 'work' })
   await client.verifyWatch()
+  await client.watchSettings()
+  await client.saveWatchSettings({ projectRoot: 'E:\projects' })
   assert.deepEqual(calls.map((call) => call.url), [
     WATCH_ROUTE, WATCH_REFRESH_ROUTE, WATCH_REPOS_ROUTE, WATCH_START_ROUTE, WATCH_VERIFY_ROUTE,
+    WATCH_SETTINGS_ROUTE, WATCH_SETTINGS_ROUTE,
   ])
   assert.deepEqual(JSON.parse(calls[1].options.body), { repoId: 'tzzs/demo' })
   assert.deepEqual(JSON.parse(calls[2].options.body), { action: 'remove', repoId: 'tzzs/demo' })
@@ -369,6 +373,8 @@ test('the watch API hits the five exact routes with JSON bodies', async () => {
   })
   assert.equal(calls[3].options.credentials, 'same-origin')
   assert.equal(calls[4].options.method, 'POST')
+  assert.equal(calls[5].options.method, undefined)
+  assert.deepEqual(JSON.parse(calls[6].options.body), { projectRoot: 'E:\projects' })
 })
 
 test('the page shell renders the module switch, project picker, and board tools', () => {
@@ -587,4 +593,66 @@ test('the invalid-items panel lists the reason and removes one item', () => {
 
   const empty = InvalidReposPanel({ invalid: [], onRemove: () => {}, onClose: () => {}, t })
   assert.match(strings(empty).join(' '), /没有发现无效的监听项/)
+})
+
+test('the settings dialog shows the DSH default and the effective path', async () => {
+  let saved = null
+  let closed = 0
+  const settings = {
+    projectRoot: null,
+    defaultProjectRoot: 'C:/Users/me/Documents/deepseek-harness/default-workspace',
+    effectiveProjectRoot: 'C:/Users/me/Documents/deepseek-harness/default-workspace',
+  }
+  const tree = WatchSettingsDialog({
+    settings, t,
+    onClose: () => { closed += 1; },
+    onSave: async (payload) => { saved = payload; return { ok: true }; },
+  })
+  const text = strings(tree).join(' | ')
+  assert.match(text, /任务监听设置/)
+  assert.match(text, /DSH 默认工作区/)
+  assert.match(text, /default-workspace/)
+  assert.match(text, /恢复默认/)
+  const form = walk(tree).find((node) => node.type === 'form')
+  form.props.onSubmit({ preventDefault() {} })
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual(JSON.parse(JSON.stringify(saved)), { projectRoot: settings.defaultProjectRoot, create: false })
+
+  saved = null
+  const reset = walk(tree).find((node) => node.type === 'button' && strings(node.children).join('') === '恢复默认')
+  reset.props.onClick()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual(JSON.parse(JSON.stringify(saved)), { projectRoot: null })
+  assert.equal(closed, 2)
+})
+
+test('every project-root string exists in both dictionaries', () => {
+  const keys = [
+    'settings.title', 'settings.description', 'settings.projectRoot',
+    'settings.defaultLabel', 'settings.effective', 'settings.hint',
+    'settings.reset', 'settings.save', 'settings.cancel', 'settings.create',
+    'settings.pathMissing', 'settings.invalidPath', 'settings.notDirectory',
+    'settings.notWritable', 'settings.createFailed', 'settings.saved',
+    'settings.saveFailed', 'settings.defaultUnavailable',
+  ]
+  for (const dictionary of [zh, en]) {
+    for (const key of keys) assert.equal(typeof dictionary[key], 'string', key)
+  }
+})
+
+test('worktree preparation failures map to specific start messages', () => {
+  assert.equal(startErrorMessageKey('path-missing'), 'watch.start.pathMissing')
+  assert.equal(startErrorMessageKey('project-root-missing'), 'watch.start.projectRootMissing')
+  assert.equal(startErrorMessageKey('clone-failed'), 'watch.start.cloneFailed')
+  assert.equal(startErrorMessageKey('checkout-conflict'), 'watch.start.checkoutConflict')
+  assert.equal(startErrorMessageKey('fetch-failed'), 'watch.start.fetchFailed')
+  assert.equal(startErrorMessageKey('worktree-failed'), 'watch.start.worktreeFailed')
+  assert.equal(startErrorMessageKey('worktree-conflict'), 'watch.start.worktreeConflict')
+  assert.equal(startErrorMessageKey('other'), 'watch.start.failed')
+  for (const dictionary of [zh, en]) {
+    for (const key of [
+      'watch.start.projectRootMissing', 'watch.start.cloneFailed', 'watch.start.checkoutConflict',
+      'watch.start.fetchFailed', 'watch.start.worktreeFailed', 'watch.start.worktreeConflict',
+    ]) assert.equal(typeof dictionary[key], 'string', key)
+  }
 })

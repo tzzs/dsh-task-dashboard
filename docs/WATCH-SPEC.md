@@ -151,7 +151,36 @@ session is the claim record.
   it detects the Node test runner and no isolated `DSH_HOME`, so a test cannot
   write the real configuration.
 
-## 5. Auto-claim
+## 5. Checkout and worktree
+
+Before a claim starts a session, Task Watch prepares a deterministic checkout.
+
+- The project root setting is the parent directory for automatic clones. Its
+  default is the existing DSH default workspace path
+  (`<Documents>/deepseek-harness/default-workspace`), read from the Workspace
+  registry, not a new directory invented by the plugin. The settings dialog
+  shows the default, the configured value, and the effective path, and can
+  restore the default.
+- The path is validated before it is stored: it must be absolute, a directory,
+  writable, and free of control characters. A missing directory is reported and
+  can be created explicitly; a file, a relative path, or a denied write is an
+  explicit error.
+- If the watched checkout exists, it is fetched, never cloned.
+- If it is missing, `gh repo clone` clones into `<projectRoot>/<repo-name>`.
+  Clone uses the existing gh login; no token enters the URL or the log. If the
+  destination already is the same GitHub repository, it is reused. A non-git
+  directory, a different origin, or another clone failure is an explicit
+  conflict: the plugin never overwrites it.
+- The worktree lives at `<repo>/.agents/worktrees/<task-id>` and the branch is
+  stable:
+  - issue: `issue-<n>` / `feat/issue-<n>`
+  - PR review: `pr-<n>-review` / `review/pr-<n>`
+  - PR fix: `pr-<n>-fix` / `fix/pr-<n>`
+  - PR work: `pr-<n>` / `feat/pr-<n>`
+- A worktree that is already registered for the same branch is reused. A
+  directory that is not that worktree is a conflict.
+
+## 6. Auto-claim
 
 - Off by default, per repository, switchable from the Projects tab.
 - The first successful load of a repository baselines its current issues, so
@@ -167,10 +196,14 @@ session is the claim record.
 - A failed claim retries after a backoff. A live task is reused instead of
   starting a second session.
 
-## 6. Security
+## 7. Security
 
 - No merge call exists anywhere in the plugin.
 - Auto-claim is opt-in per repository and can be switched off at any time.
+- Clones go through `gh repo clone`; no token is written into a URL, a command
+  line, or a log.
+- A non-git destination, a different origin, or an existing non-worktree
+  directory is never overwritten.
 - A claim needs an existing local checkout; without one the start fails with
   `path-missing` and nothing is created.
 - The audit trail records the issue, the trigger, and the session for every

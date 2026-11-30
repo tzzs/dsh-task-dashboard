@@ -215,3 +215,22 @@ test('a temp store leaves the DSH_HOME watch file byte-identical', async () => {
     await work.cleanup()
   }
 })
+
+test('project-root settings persist, clear to the default, and survive reload', async () => {
+  const { dir, cleanup } = await tempDir()
+  try {
+    const filePath = join(dir, 'watch.json')
+    const store = createWatchStore({ filePath })
+    await store.init()
+    assert.deepEqual(store.settings(), { projectRoot: null })
+    await store.updateSettings({ projectRoot: 'E:\projects' })
+    assert.deepEqual(store.settings(), { projectRoot: 'E:\projects' })
+    const reloaded = createWatchStore({ filePath })
+    await reloaded.init()
+    assert.deepEqual(reloaded.settings(), { projectRoot: 'E:\projects' })
+    await reloaded.updateSettings({ projectRoot: null })
+    assert.deepEqual(reloaded.settings(), { projectRoot: null })
+  } finally {
+    await cleanup()
+  }
+})

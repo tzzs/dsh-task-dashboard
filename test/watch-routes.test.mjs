@@ -31,6 +31,12 @@ function setup(overrides = {}) {
       calls.push({ kind: 'verify' })
       return { ok: true, invalid: [{ repoId: 'tzzs/gone', category: 'repo-not-found' }] }
     },
+    settingsSnapshot: () => ({ projectRoot: null, defaultProjectRoot: 'E:\dsh-default', effectiveProjectRoot: 'E:\dsh-default' }),
+    saveSettings: async (input) => {
+      calls.push({ kind: 'settings', input })
+      if (input.projectRoot === 'bad') return { ok: false, error: 'invalid-path' }
+      return { ok: true, settings: { projectRoot: input.projectRoot ?? null, defaultProjectRoot: 'E:\dsh-default', effectiveProjectRoot: input.projectRoot ?? 'E:\dsh-default' } }
+    },
     startTask: async (input) => {
       calls.push({ kind: 'start', input })
       if (input.number === 404) return { ok: false, error: 'not-found' }
@@ -74,7 +80,8 @@ test('watch routes run the connection fence and refuse wrong methods', async () 
   for (const [handler, method] of [
     [fenced.routes.watch, 'GET'], [fenced.routes.watchRefresh, 'POST'],
     [fenced.routes.watchRepos, 'POST'], [fenced.routes.watchStart, 'POST'],
-    [fenced.routes.watchVerify, 'POST'],
+    [fenced.routes.watchVerify, 'POST'], [fenced.routes.watchSettingsGet, 'GET'],
+    [fenced.routes.watchSettings, 'POST'],
   ]) {
     const res = new FakeResponse()
     handler(fakeRequest({ method }), res)
@@ -82,7 +89,7 @@ test('watch routes run the connection fence and refuse wrong methods', async () 
     assert.equal(res.statusCode, 403)
   }
   const { routes } = setup()
-  for (const handler of [routes.watchRefresh, routes.watchRepos, routes.watchStart, routes.watchVerify]) {
+  for (const handler of [routes.watchRefresh, routes.watchRepos, routes.watchStart, routes.watchVerify, routes.watchSettings]) {
     const res = new FakeResponse()
     handler(fakeRequest({ method: 'GET' }), res)
     await flush()
@@ -199,7 +206,8 @@ test('routes without a watch service stay explicit instead of throwing', async (
   for (const [handler, method] of [
     [routes.watch, 'GET'], [routes.watchRefresh, 'POST'],
     [routes.watchRepos, 'POST'], [routes.watchStart, 'POST'],
-    [routes.watchVerify, 'POST'],
+    [routes.watchVerify, 'POST'], [routes.watchSettingsGet, 'GET'],
+    [routes.watchSettings, 'POST'],
   ]) {
     const res = new FakeResponse()
     handler(fakeRequest({ method }), res)
@@ -220,4 +228,33 @@ test('the verify route lists invalid watched items without removing them', async
     invalid: [{ repoId: 'tzzs/gone', category: 'repo-not-found' }],
   })
   assert.deepEqual(calls, [{ kind: 'verify' }])
+})
+
+test('settings return the configured and DSH-default project roots', async () => {
+  const { routes } = setup()
+  const res = new FakeResponse()
+  routes.watchSettingsGet(fakeRequest({ method: 'GET' }), res)
+  await flush()
+  assert.equal(res.statusCode, 200)
+  assert.equal(res.json().settings.defaultProjectRoot, 'E:\dsh-default')
+  assert.equal(res.json().settings.effectiveProjectRoot, 'E:\dsh-default')
+})
+
+test('settings save validates the root and can restore the default', async () => {
+  const { routes, calls } = setup()
+  const saved = new FakeResponse()
+  routes.watchSettings(post('/task-board/watch/settings', { projectRoot: 'E:\projects', create: true }), saved)
+  await flush()
+  assert.equal(saved.statusCode, 200)
+  assert.deepEqual(calls.at(-1), { kind: 'settings', input: { projectRoot: 'E:\projects', create: true } })
+  const reset = new FakeResponse()
+  routes.watchSettings(post('/task-board/watch/settings', { projectRoot: null }), reset)
+  await flush()
+  assert.equal(reset.statusCode, 200)
+  assert.equal(reset.json().settings.projectRoot, null)
+  const bad = new FakeResponse()
+  routes.watchSettings(post('/task-board/watch/settings', { projectRoot: 'bad' }), bad)
+  await flush()
+  assert.equal(bad.statusCode, 400)
+  assert.equal(bad.json().error.code, 'invalid-path')
 })

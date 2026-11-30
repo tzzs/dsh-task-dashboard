@@ -18,6 +18,7 @@ window.__ModuleLoader__.load({
     const WATCH_REPOS_ROUTE = '/task-board/watch/repos';
     const WATCH_START_ROUTE = '/task-board/watch/start';
     const WATCH_VERIFY_ROUTE = '/task-board/watch/verify';
+    const WATCH_SETTINGS_ROUTE = '/task-board/watch/settings';
     const REQUEST_TIMEOUT_MS = 10000;
     const WATCH_POLL_MS = 15000;
     const WATCH_REFRESH_POLL_MS = 1200;
@@ -255,6 +256,25 @@ window.__ModuleLoader__.load({
       'watch.cleanup.failed': '检查无效项失败',
       'watch.cleanup.checked': '已检查 {count} 个项目',
       'watch.cleanup.found': '发现 {count} 个无效监听项',
+      'settings.open': '打开任务监听设置',
+      'settings.title': '任务监听设置',
+      'settings.description': '配置自动 clone 和 worktree 使用的项目根目录。',
+      'settings.projectRoot': '项目根目录',
+      'settings.defaultLabel': 'DSH 默认工作区',
+      'settings.effective': '当前生效路径',
+      'settings.hint': '目标仓库目录不存在时会使用 gh 登录态 clone 到这里，然后在仓库里创建 .agents/worktrees/<task-id>。',
+      'settings.reset': '恢复默认',
+      'settings.save': '保存',
+      'settings.cancel': '取消',
+      'settings.create': '创建目录',
+      'settings.pathMissing': '目录不存在，请先创建。',
+      'settings.invalidPath': '请输入合法的绝对路径。',
+      'settings.notDirectory': '该路径不是目录。',
+      'settings.notWritable': '该目录没有写权限。',
+      'settings.createFailed': '无法创建目录，请检查父目录权限。',
+      'settings.saved': '设置已保存',
+      'settings.saveFailed': '无法保存设置。',
+      'settings.defaultUnavailable': 'DSH 默认工作区不可用，请手动配置项目根目录。',
       'watch.failure.focus': '在 Projects 中定位 {repo}',
       'watch.failure.retry': '重试 {repo}',
       'watch.failure.viewAll': '查看全部 {count} 条',
@@ -322,6 +342,12 @@ window.__ModuleLoader__.load({
       'watch.start.reused': '已复用现有会话',
       'watch.start.failed': '无法创建任务',
       'watch.start.pathMissing': '本地路径不存在，无法自动认领。',
+      'watch.start.projectRootMissing': '请先在设置里配置项目根目录。',
+      'watch.start.cloneFailed': '克隆仓库失败，请检查 gh 登录与目录权限。',
+      'watch.start.checkoutConflict': '本地目录已存在但不是目标 Git 仓库，请更换目录。',
+      'watch.start.fetchFailed': '拉取仓库失败，请检查网络后重试。',
+      'watch.start.worktreeFailed': '创建 worktree 失败，请检查仓库状态。',
+      'watch.start.worktreeConflict': 'worktree 目录已被占用，请先清理或更换目录。',
       'watch.start.openSession': '打开会话',
       'watch.task.none': '—',
       'watch.task.open': '打开任务会话 {session}',
@@ -613,6 +639,25 @@ window.__ModuleLoader__.load({
       'watch.cleanup.failed': 'Could not check watched items',
       'watch.cleanup.checked': 'Checked {count} projects',
       'watch.cleanup.found': 'Found {count} invalid watched items',
+      'settings.open': 'Open Task Watch settings',
+      'settings.title': 'Task Watch settings',
+      'settings.description': 'Configure the project root used for automatic clones and worktrees.',
+      'settings.projectRoot': 'Project root',
+      'settings.defaultLabel': 'DSH default workspace',
+      'settings.effective': 'Effective path',
+      'settings.hint': 'A missing checkout is cloned here with the gh login, then developed in .agents/worktrees/<task-id> inside the repository.',
+      'settings.reset': 'Restore default',
+      'settings.save': 'Save',
+      'settings.cancel': 'Cancel',
+      'settings.create': 'Create directory',
+      'settings.pathMissing': 'The directory does not exist. Create it first.',
+      'settings.invalidPath': 'Enter a valid absolute path.',
+      'settings.notDirectory': 'This path is not a directory.',
+      'settings.notWritable': 'This directory is not writable.',
+      'settings.createFailed': 'Could not create the directory. Check the parent permissions.',
+      'settings.saved': 'Settings saved',
+      'settings.saveFailed': 'Could not save the settings.',
+      'settings.defaultUnavailable': 'The DSH default workspace is unavailable. Configure a project root manually.',
       'watch.failure.focus': 'Locate {repo} in Projects',
       'watch.failure.retry': 'Retry {repo}',
       'watch.failure.viewAll': 'View all {count}',
@@ -680,6 +725,12 @@ window.__ModuleLoader__.load({
       'watch.start.reused': 'Reused the live session',
       'watch.start.failed': 'Could not create a task',
       'watch.start.pathMissing': 'The local checkout is missing, so auto-claim cannot start.',
+      'watch.start.projectRootMissing': 'Configure a project root in settings first.',
+      'watch.start.cloneFailed': 'Could not clone the repository. Check the gh login and directory permissions.',
+      'watch.start.checkoutConflict': 'The local directory exists but is not the target Git repository. Choose another directory.',
+      'watch.start.fetchFailed': 'Could not fetch the repository. Check the network and retry.',
+      'watch.start.worktreeFailed': 'Could not create the worktree. Check the repository state.',
+      'watch.start.worktreeConflict': 'The worktree directory is already occupied. Clean it up or choose another directory.',
       'watch.start.openSession': 'Open session',
       'watch.task.none': '—',
       'watch.task.open': 'Open task session {session}',
@@ -1476,6 +1527,16 @@ window.__ModuleLoader__.load({
             body: '{}',
           }, 60000);
         },
+        async watchSettings() {
+          return request(WATCH_SETTINGS_ROUTE, { headers: { accept: 'application/json' } });
+        },
+        async saveWatchSettings(payload) {
+          return request(WATCH_SETTINGS_ROUTE, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify(payload),
+          });
+        },
       };
     }
 
@@ -1508,6 +1569,7 @@ window.__ModuleLoader__.load({
         case 'start': return el('svg', common, el('path', { d: 'M8 5.5v13l11-6.5-11-6.5Z' }));
         case 'merge': return el('svg', common, el('circle', { cx: 7, cy: 6, r: 2.2 }), el('circle', { cx: 7, cy: 18, r: 2.2 }), el('circle', { cx: 17, cy: 12, r: 2.2 }), el('path', { d: 'M7 8.2v7.6M9.2 18H11a4 4 0 0 0 4-4v-.2' }));
         case 'warning': return el('svg', common, el('circle', { cx: 12, cy: 12, r: 8 }), el('path', { d: 'M12 7.5v5M12 16h.01' }));
+        case 'settings': return el('svg', common, el('circle', { cx: 12, cy: 12, r: 3 }), el('path', { d: 'M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.86 2.86-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1 1.55V21h-4v-.05a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.88.34l-.06.06-2.86-2.86.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3v-4h.05a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.86-2.86.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3h4v.05a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.86 2.86-.06.06A1.7 1.7 0 0 0 19.4 9a1.7 1.7 0 0 0 1.55 1H21v4h-.05a1.7 1.7 0 0 0-1.55 1Z' }));
         case 'more': return el('svg', common, el('circle', { cx: 5, cy: 12, r: 1, fill: 'currentColor', stroke: 'none' }), el('circle', { cx: 12, cy: 12, r: 1, fill: 'currentColor', stroke: 'none' }), el('circle', { cx: 19, cy: 12, r: 1, fill: 'currentColor', stroke: 'none' }));
         default: return el('svg', common);
       }
@@ -1805,6 +1867,81 @@ window.__ModuleLoader__.load({
         reason: t('watch.failure.category.' + category),
         next: t('watch.failure.next.' + category),
       };
+    }
+
+    function WatchSettingsDialog({ settings, t, onClose, onSave }) {
+      const initial = settings?.effectiveProjectRoot ?? settings?.projectRoot ?? settings?.defaultProjectRoot ?? '';
+      const [root, setRoot] = useState(initial);
+      const [error, setError] = useState('');
+      const [busy, setBusy] = useState(false);
+      const messageFor = (code) => {
+        const key = 'settings.' + (typeof code === 'string' ? code : 'saveFailed');
+        const value = t(key);
+        return value === key ? t('settings.saveFailed') : value;
+      };
+      const submit = async (create = false, reset = false) => {
+        setBusy(true);
+        setError('');
+        const result = await onSave(reset
+          ? { projectRoot: null }
+          : { projectRoot: root.trim().length > 0 ? root.trim() : null, create });
+        if (result?.ok === true) onClose();
+        else setError(messageFor(result?.error));
+        setBusy(false);
+      };
+      return el('div', null,
+        el('div', { className: 'tb-scrim', onClick: onClose, 'aria-hidden': true }),
+        el('form', {
+          className: 'tb-dialog tb-settingsDialog', role: 'dialog', 'aria-modal': 'true',
+          'aria-label': t('settings.title'),
+          onSubmit: (event) => { event.preventDefault(); void submit(); },
+        },
+          el('h3', { className: 'tb-dialogTitle' }, t('settings.title')),
+          el('p', { className: 'tb-dialogHint' }, t('settings.description')),
+          el('label', { className: 'tb-field' },
+            el('span', { className: 'tb-fieldLabel' }, t('settings.projectRoot')),
+            el('input', {
+              type: 'text', value: root, placeholder: settings?.defaultProjectRoot || '',
+              onChange: (event) => setRoot(event.target.value),
+            })),
+          el('dl', { className: 'tb-settingsFacts' },
+            el('dt', null, t('settings.defaultLabel')),
+            el('dd', null, settings?.defaultProjectRoot || t('meta.unknown')),
+            el('dt', null, t('settings.effective')),
+            el('dd', null, settings?.effectiveProjectRoot || t('meta.unknown'))),
+          el('p', { className: 'tb-dialogHint' }, t('settings.hint')),
+          !settings?.defaultProjectRoot
+            ? el('p', { className: 'tb-dialogError', role: 'alert' }, t('settings.defaultUnavailable'))
+            : null,
+          error.length > 0 ? el('p', { className: 'tb-dialogError', role: 'alert' }, error) : null,
+          error === t('settings.pathMissing')
+            ? el('button', {
+              type: 'button', className: 'tb-button', disabled: busy,
+              onClick: () => { void submit(true); },
+            }, el(Glyph, { name: 'plus', size: 12 }), t('settings.create'))
+            : null,
+          el('div', { className: 'tb-dialogActions' },
+            el('button', {
+              type: 'button', className: 'tb-button', disabled: busy,
+              onClick: () => { void submit(false, true); },
+            }, t('settings.reset')),
+            el('span', { className: 'tb-dialogSpacer' }),
+            el('button', { type: 'button', className: 'tb-button', onClick: onClose }, t('settings.cancel')),
+            el('button', { type: 'submit', className: 'tb-button tb-buttonPrimary', disabled: busy },
+              busy ? el(Glyph, { name: 'spinner', size: 12 }) : null, t('settings.save')))));
+    }
+
+    function startErrorMessageKey(code) {
+      switch (code) {
+        case 'path-missing': return 'watch.start.pathMissing';
+        case 'project-root-missing': return 'watch.start.projectRootMissing';
+        case 'clone-failed': return 'watch.start.cloneFailed';
+        case 'checkout-conflict': return 'watch.start.checkoutConflict';
+        case 'fetch-failed': return 'watch.start.fetchFailed';
+        case 'worktree-failed': return 'watch.start.worktreeFailed';
+        case 'worktree-conflict': return 'watch.start.worktreeConflict';
+        default: return 'watch.start.failed';
+      }
     }
 
     function FailureBanner({ failures, total, expanded, onToggleExpand, onRetry, onFocus, t }) {
@@ -2356,6 +2493,8 @@ window.__ModuleLoader__.load({
       const [watchStatus, setWatchStatus] = useState('loading');
       const [selectedRepos, setSelectedRepos] = useState(null);
       const [addOpen, setAddOpen] = useState(false);
+      const [settingsOpen, setSettingsOpen] = useState(false);
+      const [watchSettings, setWatchSettings] = useState(null);
       const [watchTab, setWatchTab] = useState('issues');
       const [watchQuery, setWatchQuery] = useState('');
       const [issueFilters, setIssueFilters] = useState(() => ({ ...ISSUE_FILTER_DEFAULTS }));
@@ -2629,6 +2768,34 @@ window.__ModuleLoader__.load({
         }
       }, [api, loadWatch, notify]);
 
+      const openSettings = useCallback(async () => {
+        try {
+          const result = await api.watchSettings();
+          if (result.ok !== true) throw new Error('settings');
+          if (mounted.current) {
+            setWatchSettings(result.settings);
+            setSettingsOpen(true);
+          }
+        } catch {
+          notify('settings.saveFailed');
+        }
+      }, [api, notify]);
+
+      const saveWatchSettings = useCallback(async (payload) => {
+        try {
+          const result = await api.saveWatchSettings(payload);
+          if (result.ok !== true) return result;
+          if (mounted.current) {
+            setWatchSettings(result.settings);
+            notify('settings.saved');
+          }
+          void loadWatch();
+          return result;
+        } catch (error) {
+          return { ok: false, error: error?.code ?? 'saveFailed' };
+        }
+      }, [api, loadWatch, notify]);
+
       const openTask = useCallback((sessionId) => {
         try {
           openSession?.(sessionId);
@@ -2647,14 +2814,14 @@ window.__ModuleLoader__.load({
             mode: mode ?? 'work',
           });
           if (result.ok !== true) {
-            notify(result.error === 'path-missing' ? 'watch.start.pathMissing' : 'watch.start.failed');
+            notify(startErrorMessageKey(result.error));
             return;
           }
           notify(result.reused === true ? 'watch.start.reused' : 'watch.start.created');
           void loadWatch();
           void refresh();
         } catch (error) {
-          notify(error?.code === 'path-missing' ? 'watch.start.pathMissing' : 'watch.start.failed');
+          notify(startErrorMessageKey(error?.code));
         }
       }, [api, loadWatch, refresh, notify]);
 
@@ -3023,6 +3190,11 @@ window.__ModuleLoader__.load({
               'aria-selected': module === 'watch', onClick: () => { setModule('watch'); void loadWatch(); },
             }, el(Glyph, { name: 'issue', size: 14 }), t('module.watch'))),
           el('div', { className: 'tb-appbarRight' },
+            el('button', {
+              type: 'button', className: 'tb-iconButton tb-settingsButton',
+              title: t('settings.open'), 'aria-label': t('settings.open'),
+              onClick: () => { void openSettings(); },
+            }, el(Glyph, { name: 'settings', size: 15 })),
             el(ProjectPicker, {
               t, repos, selectedIds: selectedRepos, platform,
               onToggle: (repoId) => setSelectedRepos((current) => toggleRepoSelection(current, repos, repoId)),
@@ -3041,6 +3213,12 @@ window.__ModuleLoader__.load({
           t,
           onClose: () => setAddOpen(false),
           onAdd: addRepo,
+        }) : null,
+        settingsOpen ? el(WatchSettingsDialog, {
+          settings: watchSettings ?? watch?.settings ?? null,
+          t,
+          onClose: () => setSettingsOpen(false),
+          onSave: saveWatchSettings,
         }) : null,
         note !== null ? el('div', { className: 'tb-toast', role: 'status', 'aria-live': 'polite' },
           t(note.key, note.params),
@@ -3363,7 +3541,7 @@ a.tb-rowTitle:hover{text-decoration:underline;text-underline-offset:2px}
 .tb-conn[data-tone=busy]{color:var(--dsw-alias-state-business-primary)}
 .tb-colAutoClaim{justify-content:flex-start}
 .tb-startMenuWrap{display:inline-flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0}
-.tb-menu{z-index:31;display:flex;flex-direction:column;min-width:150px;padding:4px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-overlay);box-shadow:0 12px 30px color-mix(in srgb,var(--dsw-alias-label-primary) 16%,transparent)}
+.tb-menu{position:relative;z-index:31;display:flex;flex-direction:column;min-width:150px;padding:4px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-overlay);box-shadow:0 12px 30px color-mix(in srgb,var(--dsw-alias-label-primary) 16%,transparent)}
 .tb-menuItem{display:flex;align-items:center;gap:var(--tb-space-2);height:28px;padding:0 var(--tb-space-2);border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;text-align:left;cursor:pointer;white-space:nowrap}
 .tb-menuItem:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .tb-audit{display:flex;flex-direction:column;gap:var(--tb-space-2);padding:var(--tb-space-3);border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1)}
@@ -3394,6 +3572,11 @@ a.tb-rowTitle:hover{text-decoration:underline;text-underline-offset:2px}
 .tb-dialogHint{margin:0;color:var(--dsw-alias-label-tertiary);font-size:11px}
 .tb-dialogError{margin:0;color:var(--dsw-alias-state-error-primary);font-size:11px}
 .tb-dialogActions{display:flex;justify-content:flex-end;gap:var(--tb-space-2)}
+.tb-settingsDialog{width:min(560px,calc(100vw - 32px))}
+.tb-settingsFacts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px var(--tb-space-2);margin:0;padding:var(--tb-space-2);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1);font-size:11px}
+.tb-settingsFacts dt{color:var(--dsw-alias-label-tertiary);white-space:nowrap}
+.tb-settingsFacts dd{margin:0;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.tb-dialogSpacer{flex:1}
 .tb-buttonPrimary{background:var(--dsw-alias-state-business-primary);border-color:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-bg-base)}
 .tb-buttonPrimary:hover{background:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-bg-base);filter:brightness(1.05)}
 .tb-buttonPrimary:disabled{filter:none}
