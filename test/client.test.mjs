@@ -8,6 +8,7 @@ const {
   zh, en, STATE_ORDER, REQUEST_TIMEOUT_MS, translate, clip, formatAge, reasonText,
   todoSummary, jobSummary, summaryView, filterTasks, groupTasks, mergeRefresh, applyServerEvent,
   copyText, createClientApi, TaskCard, hasCardDetails, mount, CSS, StateIcon, TodoStatusIcon,
+  pickerPopoverWidth, clampPickerPopoverLeft,
 } = api
 
 function summary(headline = 'Building the board') {
@@ -374,6 +375,36 @@ test('the project picker list scrolls under pinned chrome and keeps rows readabl
   assert.match(mobile, /\.tb-pickerButton\{width:100%;max-width:none\}/)
   assert.match(mobile, /\.tb-pickerPop\{width:min\(380px,calc\(100vw - 2 \* var\(--tb-space-4\)\)\)\}/)
 })
+
+test('the project picker popover clamps to the viewport gutter at every measured width', () => {
+  const measured = [
+    { viewport: 390, triggerRight: 374 },
+    { viewport: 440, triggerRight: 424 },
+    { viewport: 500, triggerRight: 331 },
+    { viewport: 600, triggerRight: 429 },
+    { viewport: 760, triggerRight: 584 },
+    { viewport: 800, triggerRight: 623 },
+  ];
+  for (const { viewport, triggerRight } of measured) {
+    const width = pickerPopoverWidth(viewport);
+    const left = clampPickerPopoverLeft(triggerRight, width, viewport);
+    assert.ok(left >= 16, `left ${left} at ${viewport}px`);
+    assert.ok(left + width <= viewport - 16, `right ${left + width} at ${viewport}px`);
+  }
+  assert.equal(pickerPopoverWidth(500), 380);
+  assert.equal(clampPickerPopoverLeft(331, 380, 500), 16);
+  assert.equal(clampPickerPopoverLeft(484, 380, 500), 104);
+  assert.equal(clampPickerPopoverLeft(300, 200, 800), 100);
+});
+
+test('the picker footer stays in flow inside the popover border box', () => {
+  const popover = cssRule('.tb-popover');
+  assert.match(popover, /border:1px solid/);
+  assert.match(popover, /overflow:hidden/);
+  const foot = cssRule('.tb-popoverFoot');
+  assert.doesNotMatch(foot, /position:\s*(absolute|fixed)/);
+  assert.doesNotMatch(foot, /margin[^;]*:\s*-/);
+});
 
 test('both locales name every board state and summary status', () => {
   for (const dictionary of [zh, en]) {
