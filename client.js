@@ -1352,6 +1352,36 @@ window.__ModuleLoader__.load({
       return SETTINGS_ERROR_KEYS[code] ?? 'settings.saveFailed';
     }
 
+    function createSettingsDraft(settings) {
+      const value = settings?.projectRoot ?? '';
+      return { value, savedValue: value, status: 'idle', errorCode: null };
+    }
+
+    function settingsReducer(state, action) {
+      switch (action?.type) {
+        case 'edit':
+          return { ...state, value: typeof action.value === 'string' ? action.value : '', status: 'idle', errorCode: null };
+        case 'save-start':
+          return { ...state, status: 'saving', errorCode: null };
+        case 'save-ok': {
+          const value = action.settings?.projectRoot ?? '';
+          return { value, savedValue: value, status: 'saved', errorCode: null };
+        }
+        case 'save-fail':
+          return { ...state, status: 'error', errorCode: action.code ?? null };
+        case 'reset-start':
+          return { ...state, value: '', status: 'saving', errorCode: null };
+        default:
+          return state;
+      }
+    }
+
+    function settingsFlags(state) {
+      const busy = state.status === 'saving';
+      const dirty = state.value !== state.savedValue;
+      return { dirty, busy, canSave: dirty && !busy, canCreate: state.errorCode === 'path-missing' };
+    }
+
     function safeStorage(storage) {
       if (storage !== undefined) return storage;
       try {

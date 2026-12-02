@@ -12,7 +12,8 @@ const {
   createClientApi, IssueRow, PrRow, ProjectRow, BoardList, Reviewers, ChecksChip,
   MergeChip, TaskStateChip, failureCategory, failureDetail, FailureBanner, InvalidReposPanel,
   WatchSettingsPanel, startErrorMessageKey, WATCH_ROUTE, WATCH_REFRESH_ROUTE, WATCH_REPOS_ROUTE, WATCH_START_ROUTE,
-  WATCH_VERIFY_ROUTE, WATCH_SETTINGS_ROUTE, settingsErrorKey, readStoredGroupBy, persistGroupBy,
+  WATCH_VERIFY_ROUTE, WATCH_SETTINGS_ROUTE, settingsErrorKey, createSettingsDraft, settingsReducer,
+  settingsFlags, readStoredGroupBy, persistGroupBy,
   readCollapsedGroups, persistCollapsedGroups, groupCollapseKey, toggleCollapsedGroup,
   boardGroupId, groupBoardTasks, groupLabel, GROUP_MODES,
 } = api
@@ -658,7 +659,55 @@ test('a configured project root starts the input at the configured value', () =>
   assert.equal(input.props.value, 'E:\\workspaces\\task-roots')
 })
 
-test('settings errors map every host code to a specific message', () => {
+test('the settings draft reducer gates save on a change and reports the host error code', () => {
+  const plain = (value) => JSON.parse(JSON.stringify(value))
+  const start = createSettingsDraft({ projectRoot: null })
+  assert.deepEqual(plain(start), { value: '', savedValue: '', status: 'idle', errorCode: null })
+  assert.deepEqual(plain(settingsFlags(start)), { dirty: false, busy: false, canSave: false, canCreate: false })
+
+  const empty = createSettingsDraft(null)
+  assert.deepEqual(plain(empty), plain(start))
+
+  const dirty = settingsReducer(start, { type: 'edit', value: 'E:\\roots' })
+  assert.equal(dirty.value, 'E:\\roots')
+  assert.equal(dirty.savedValue, '')
+  assert.equal(settingsFlags(dirty).dirty, true)
+  assert.equal(settingsFlags(dirty).canSave, true)
+
+  const saving = settingsReducer(dirty, { type: 'save-start' })
+  assert.equal(saving.status, 'saving')
+  assert.deepEqual(plain(settingsFlags(saving)), { dirty: true, busy: true, canSave: false, canCreate: false })
+
+  const missing = settingsReducer(saving, { type: 'save-fail', code: 'path-missing' })
+  assert.equal(missing.status, 'error')
+  assert.equal(missing.errorCode, 'path-missing')
+  assert.equal(settingsFlags(missing).canCreate, true)
+  assert.equal(settingsFlags(missing).canSave, true)
+  assert.equal(settingsErrorKey(missing.errorCode), 'settings.pathMissing')
+  assert.equal(settingsFlags(settingsReducer(saving, { type: 'save-fail', code: 'not-writable' })).canCreate, false)
+
+  const saved = settingsReducer(missing, { type: 'save-ok', settings: { projectRoot: 'E:\\roots' } })
+  assert.deepEqual(plain(saved), { value: 'E:\\roots', savedValue: 'E:\\roots', status: 'saved', errorCode: null })
+  assert.equal(settingsFlags(saved).dirty, false)
+  assert.equal(settingsFlags(saved).canSave, false)
+
+  const editedAgain = settingsReducer(saved, { type: 'edit', value: 'E:\\other' })
+  assert.equal(editedAgain.status, 'idle')
+  assert.equal(editedAgain.errorCode, null)
+  assert.equal(settingsFlags(editedAgain).dirty, true)
+
+  const reset = settingsReducer(saved, { type: 'reset-start' })
+  assert.equal(reset.value, '')
+  assert.equal(reset.status, 'saving')
+  assert.equal(settingsFlags(reset).busy, true)
+
+  const cleared = settingsReducer(saved, { type: 'save-ok', settings: null })
+  assert.deepEqual(plain(cleared), { value: '', savedValue: '', status: 'saved', errorCode: null })
+
+  assert.equal(settingsReducer(saved, { type: 'unknown' }), saved)
+})
+
+test('the settings errors map every host code to a specific message', () => {
   const cases = {
     'path-missing': 'settings.pathMissing',
     'invalid-path': 'settings.invalidPath',
