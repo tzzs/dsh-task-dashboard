@@ -1509,6 +1509,22 @@ window.__ModuleLoader__.load({
       return next;
     }
 
+    const PICKER_POPOVER_WIDTH = 380;
+    const PICKER_POPOVER_GUTTER = 16;
+
+    function pickerPopoverWidth(viewportWidth) {
+      return Math.min(PICKER_POPOVER_WIDTH, Math.max(0, viewportWidth - PICKER_POPOVER_GUTTER * 2));
+    }
+
+    // The popover is right-aligned to its trigger. Keep it inside the viewport
+    // gutters when the trigger's right edge sits too close to the left edge
+    // (for example when the app bar wraps at a narrow width).
+    function clampPickerPopoverLeft(triggerRight, width, viewportWidth, gutter = PICKER_POPOVER_GUTTER) {
+      const unclamped = triggerRight - width;
+      const maxLeft = Math.max(gutter, viewportWidth - gutter - width);
+      return Math.min(Math.max(unclamped, gutter), maxLeft);
+    }
+
     function connectionTone(status) {
       return status === 'connected' ? 'ok' : status === 'error' ? 'error' : status === 'loading' || status === 'checking' ? 'busy' : 'muted';
     }
@@ -2372,21 +2388,55 @@ window.__ModuleLoader__.load({
     function ProjectPicker({ t, repos, selectedIds, platform, onToggle, onToggleAll, onAdd, onVerify }) {
       const [open, setOpen] = useState(false);
       const [search, setSearch] = useState('');
+      const [popoverShift, setPopoverShift] = useState(0);
+      const triggerRef = useRef(null);
       const list = (Array.isArray(repos) ? repos : []).filter((repo) => repoMatchesSearch(repo, search));
       const all = selectedIds === null || selectedIds === undefined
         || (repos.length > 0 && selectedIds.size === repos.length);
       const selectedCount = selectedIds === null || selectedIds === undefined ? repos.length : selectedIds.size;
+
+      const placePopover = useCallback(() => {
+        const trigger = triggerRef.current;
+        if (trigger === null || trigger === undefined || typeof window === 'undefined'
+          || typeof window.innerWidth !== 'number') return;
+        const rect = trigger.getBoundingClientRect();
+        const width = pickerPopoverWidth(window.innerWidth);
+        const left = clampPickerPopoverLeft(rect.right, width, window.innerWidth);
+        const shift = left - (rect.right - width);
+        setPopoverShift((current) => current === shift ? current : shift);
+      }, []);
+
+      useEffect(() => {
+        if (!open || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined;
+        placePopover();
+        window.addEventListener('resize', placePopover);
+        window.addEventListener('scroll', placePopover, true);
+        return () => {
+          window.removeEventListener('resize', placePopover);
+          window.removeEventListener('scroll', placePopover, true);
+        };
+      }, [open, placePopover]);
+
+      const toggle = () => {
+        if (!open) placePopover();
+        setOpen(!open);
+      };
+
       return el('div', { className: 'tb-picker' },
         el('button', {
+          ref: triggerRef,
           type: 'button', className: 'tb-pickerButton', 'aria-haspopup': 'dialog',
-          'aria-expanded': open, onClick: () => setOpen(!open),
+          'aria-expanded': open, onClick: toggle,
         },
           el(Glyph, { name: 'repo', size: 13 }),
           el('span', { className: 'tb-pickerButtonLabel' }, selectionLabel(selectedIds, repos, t)),
           el(Glyph, { name: 'chevronDown', size: 12, className: 'tb-chevron' })),
         open ? el('div', null,
           el('div', { className: 'tb-scrim', onClick: () => setOpen(false), 'aria-hidden': true }),
-          el('div', { className: 'tb-popover tb-pickerPop', role: 'dialog', 'aria-label': t('project.all') },
+          el('div', {
+            className: 'tb-popover tb-pickerPop', role: 'dialog', 'aria-label': t('project.all'),
+            style: popoverShift === 0 ? undefined : { right: -popoverShift },
+          },
             el('div', { className: 'tb-popoverHead' },
               el('label', { className: 'tb-popoverSearch' },
                 el(Glyph, { name: 'search', size: 13 }),
