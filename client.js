@@ -283,7 +283,9 @@ window.__ModuleLoader__.load({
       'settings.title': '任务监听设置',
       'settings.description': '配置自动 clone 和 worktree 使用的项目根目录。',
       'settings.projectRoot': '项目根目录',
+      'settings.clear': '清除路径',
       'settings.defaultLabel': 'DSH 默认工作区',
+      'settings.useDefault': '使用默认路径',
       'settings.effective': '当前生效路径',
       'settings.hint': '目标仓库目录不存在时会使用 gh 登录态 clone 到这里，然后在仓库里创建 .agents/worktrees/<task-id>。',
       'settings.reset': '恢复默认',
@@ -679,7 +681,9 @@ window.__ModuleLoader__.load({
       'settings.title': 'Task Watch settings',
       'settings.description': 'Configure the project root used for automatic clones and worktrees.',
       'settings.projectRoot': 'Project root',
+      'settings.clear': 'Clear path',
       'settings.defaultLabel': 'DSH default workspace',
+      'settings.useDefault': 'Use default path',
       'settings.effective': 'Effective path',
       'settings.hint': 'A missing checkout is cloned here with the gh login, then developed in .agents/worktrees/<task-id> inside the repository.',
       'settings.reset': 'Restore default',
@@ -2083,19 +2087,34 @@ window.__ModuleLoader__.load({
       };
     }
 
-    /**
-     * Task Watch settings as a right-side panel: fixed placement, closable with
-     * Escape or the header button, kept out of the data area on wide screens,
-     * and it reports every save result back in place.
-     */
+    const DIALOG_FOCUSABLE = 'button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href]';
+
+    function trapDialogTab(event) {
+      const root = event.currentTarget;
+      if (root === null || root === undefined || typeof root.querySelectorAll !== 'function') return;
+      const focusable = Array.from(root.querySelectorAll(DIALOG_FOCUSABLE));
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = typeof document === 'undefined' ? event.target : document.activeElement;
+      if (event.shiftKey === true) {
+        if (active !== first && active !== root) return;
+        event.preventDefault();
+        last.focus?.();
+        return;
+      }
+      if (active !== last) return;
+      event.preventDefault();
+      first.focus?.();
+    }
+
     function WatchSettingsPanel({ settings, t, onClose, onSave }) {
-      const [root, setRoot] = useState(settings?.projectRoot ?? '');
-      const [error, setError] = useState('');
-      const [errorCode, setErrorCode] = useState('');
-      const [note, setNote] = useState('');
-      const [busy, setBusy] = useState(false);
-      const panelRef = useRef(null);
+      const [draft, setDraft] = useState(() => createSettingsDraft(settings));
       const inputRef = useRef(null);
+      const flags = settingsFlags(draft);
+      const dispatch = (action) => { setDraft((current) => settingsReducer(current, action)); };
+      const effectiveRoot = settings?.effectiveProjectRoot ?? '';
+      const defaultRoot = settings?.defaultProjectRoot ?? '';
 
       useEffect(() => {
         const target = inputRef.current;
@@ -2103,66 +2122,50 @@ window.__ModuleLoader__.load({
           target?.focus?.();
           target?.select?.();
         } catch {
-          // Focus is best effort; the panel is still reachable by Tab.
+          // Focus is best effort; the dialog is still reachable by Tab.
         }
-        if (typeof document === 'undefined') return undefined;
-        const onKeyDown = (event) => {
-          if (event.key !== 'Escape') return;
-          const panel = panelRef.current;
-          if (panel === null || typeof panel.contains !== 'function') return;
-          if (document.activeElement !== panel && panel.contains(document.activeElement) !== true) return;
+      }, []);
+
+      const save = async ({ create = false, reset = false } = {}) => {
+        if (flags.busy) return;
+        dispatch(reset ? { type: 'reset-start' } : { type: 'save-start' });
+        let result = null;
+        try {
+          result = reset
+            ? await onSave({ projectRoot: null })
+            : await onSave({ projectRoot: draft.value.trim().length > 0 ? draft.value.trim() : null, create });
+        } catch {
+          result = null;
+        }
+        if (result?.ok === true) {
+          dispatch({ type: 'save-ok', settings: result.settings });
+          return;
+        }
+        dispatch({ type: 'save-fail', code: typeof result?.error === 'string' ? result.error : 'saveFailed' });
+      };
+
+      const onKeyDown = (event) => {
+        if (event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
           onClose();
-        };
-        document.addEventListener('keydown', onKeyDown);
-        return () => document.removeEventListener('keydown', onKeyDown);
-      }, [onClose]);
-
-      const editRoot = (value) => {
-        setRoot(value);
-        setNote('');
-        if (error.length > 0) {
-          setError('');
-          setErrorCode('');
+          return;
         }
-      };
-
-      const submit = async (create = false, reset = false) => {
-        if (busy) return;
-        setBusy(true);
-        setError('');
-        setErrorCode('');
-        setNote('');
-        try {
-          const result = await onSave(reset
-            ? { projectRoot: null }
-            : { projectRoot: root.trim().length > 0 ? root.trim() : null, create });
-          if (result?.ok === true) {
-            setRoot(result.settings?.projectRoot ?? '');
-            setNote(t('settings.saved'));
-          } else {
-            const code = typeof result?.error === 'string' ? result.error : 'saveFailed';
-            setErrorCode(code);
-            setError(t(settingsErrorKey(code)));
-          }
-        } catch {
-          setErrorCode('saveFailed');
-          setError(t('settings.saveFailed'));
-        }
-        setBusy(false);
+        if (event.key === 'Tab') trapDialogTab(event);
       };
 
       return el('div', null,
+        el('div', { className: 'tb-scrim', onClick: onClose, 'aria-hidden': true }),
         el('form', {
-          ref: panelRef,
-          className: 'tb-settingsPanel', role: 'dialog',
+          className: 'tb-settingsDialog', role: 'dialog', 'aria-modal': 'true',
           'aria-labelledby': 'tb-settings-title', 'aria-describedby': 'tb-settings-desc',
           'data-panel': 'watch-settings',
-          onSubmit: (event) => { event.preventDefault(); void submit(); },
+          onSubmit: (event) => { event.preventDefault(); void save(); },
+          onKeyDown,
         },
           el('header', { className: 'tb-settingsHead' },
             el('div', { className: 'tb-settingsHeading' },
+              el('p', { className: 'tb-settingsEyebrow' }, t('module.watch')),
               el('h3', { id: 'tb-settings-title', className: 'tb-settingsTitle' }, t('settings.title')),
               el('p', { id: 'tb-settings-desc', className: 'tb-settingsIntro' }, t('settings.description'))),
             el('button', {
@@ -2171,49 +2174,64 @@ window.__ModuleLoader__.load({
               onClick: onClose,
             }, el(Glyph, { name: 'close', size: 15 }))),
           el('div', { className: 'tb-settingsBody' },
-            el('label', { className: 'tb-field' },
-              el('span', { className: 'tb-fieldLabel' }, t('settings.projectRoot')),
-              el('input', {
-                ref: inputRef,
-                type: 'text', value: root, placeholder: settings?.defaultProjectRoot || '',
-                autoComplete: 'off', spellCheck: false,
-                'aria-invalid': error.length > 0,
-                'aria-describedby': error.length > 0 ? 'tb-settings-error' : undefined,
-                onChange: (event) => editRoot(event.target.value),
-              })),
-            el('p', { className: 'tb-dialogHint' }, t('settings.hint')),
-            el('dl', { className: 'tb-settingsFacts' },
-              el('dt', null, t('settings.defaultLabel')),
-              el('dd', null, settings?.defaultProjectRoot || t('meta.unknown')),
-              el('dt', null, t('settings.effective')),
-              el('dd', { 'data-settings-effective': settings?.effectiveProjectRoot ?? '' },
-                settings?.effectiveProjectRoot || t('meta.unknown'))),
-            !settings?.defaultProjectRoot
+            el('div', { className: 'tb-fieldGroup' },
+              el('label', { className: 'tb-field' },
+                el('span', { className: 'tb-fieldLabel' }, t('settings.projectRoot')),
+                el('div', { className: 'tb-pathField' },
+                  el(Glyph, { name: 'repo', size: 14 }),
+                  el('input', {
+                    ref: inputRef,
+                    type: 'text', value: draft.value, placeholder: defaultRoot,
+                    autoComplete: 'off', spellCheck: false,
+                    'aria-invalid': draft.status === 'error' ? 'true' : undefined,
+                    'aria-describedby': draft.status === 'error' ? 'tb-settings-error' : undefined,
+                    onChange: (event) => dispatch({ type: 'edit', value: event.target.value }),
+                  }),
+                  draft.value.length > 0
+                    ? el('button', {
+                      type: 'button', className: 'tb-pathClear',
+                      'aria-label': t('settings.clear'), title: t('settings.clear'),
+                      onClick: () => dispatch({ type: 'edit', value: '' }),
+                    }, el(Glyph, { name: 'close', size: 12 }))
+                    : null)),
+              el('div', { className: 'tb-pathMeta' },
+                el('span', { className: 'tb-pathMetaLabel' }, t('settings.effective')),
+                el('code', { className: 'tb-pathValue', 'data-settings-effective': effectiveRoot },
+                  effectiveRoot.length > 0 ? effectiveRoot : t('meta.unknown')))),
+            el('div', { className: 'tb-settingsHintRow' },
+              el('p', { className: 'tb-dialogHint' }, t('settings.hint')),
+              defaultRoot.length > 0 && draft.value !== defaultRoot
+                ? el('button', {
+                  type: 'button', className: 'tb-linkButton',
+                  onClick: () => dispatch({ type: 'edit', value: defaultRoot }),
+                }, t('settings.useDefault'))
+                : null),
+            defaultRoot.length === 0
               ? el('p', { className: 'tb-dialogError', role: 'alert' }, t('settings.defaultUnavailable'))
               : null,
-            error.length > 0
-              ? el('div', { className: 'tb-settingsFeedback', id: 'tb-settings-error', role: 'alert' },
-                el('p', { className: 'tb-dialogError' }, error),
-                errorCode === 'path-missing'
+            draft.status === 'error'
+              ? el('div', { className: 'tb-settingsAlert', id: 'tb-settings-error', role: 'alert' },
+                t(settingsErrorKey(draft.errorCode)),
+                flags.canCreate
                   ? el('button', {
-                    type: 'button', className: 'tb-button', disabled: busy,
-                    onClick: () => { void submit(true); },
+                    type: 'button', className: 'tb-button',
+                    onClick: () => { void save({ create: true }); },
                   }, el(Glyph, { name: 'plus', size: 12 }), t('settings.create'))
                   : null)
               : null,
-            note.length > 0
+            draft.status === 'saved'
               ? el('p', { className: 'tb-settingsNote', role: 'status', 'aria-live': 'polite' },
-                el(Glyph, { name: 'check', size: 12 }), note)
+                el(Glyph, { name: 'check', size: 12 }), t('settings.saved'))
               : null),
           el('footer', { className: 'tb-settingsFoot' },
             el('button', {
-              type: 'button', className: 'tb-button', disabled: busy,
-              onClick: () => { void submit(false, true); },
+              type: 'button', className: 'tb-button tb-settingsReset', disabled: flags.busy,
+              onClick: () => { void save({ reset: true }); },
             }, t('settings.reset')),
             el('span', { className: 'tb-settingsSpacer' }),
-            el('button', { type: 'button', className: 'tb-button', onClick: onClose }, t('settings.close')),
-            el('button', { type: 'submit', className: 'tb-button tb-buttonPrimary', disabled: busy },
-              busy ? el(Glyph, { name: 'spinner', size: 12 }) : null, t('settings.save')))));
+            el('button', { type: 'button', className: 'tb-button', onClick: onClose }, t('settings.cancel')),
+            el('button', { type: 'submit', className: 'tb-button tb-buttonPrimary', disabled: !flags.canSave },
+              flags.busy ? el(Glyph, { name: 'spinner', size: 12 }) : null, t('settings.save')))));
     }
 
     function startErrorMessageKey(code) {
@@ -3128,16 +3146,13 @@ window.__ModuleLoader__.load({
         try {
           const result = await api.saveWatchSettings(payload);
           if (result.ok !== true) return result;
-          if (mounted.current) {
-            setWatchSettings(result.settings);
-            notify('settings.saved');
-          }
+          if (mounted.current) setWatchSettings(result.settings);
           void loadWatch();
           return result;
         } catch (error) {
           return { ok: false, error: error?.code ?? 'saveFailed' };
         }
-      }, [api, loadWatch, notify]);
+      }, [api, loadWatch]);
 
       const openTask = useCallback((sessionId) => {
         try {
@@ -3577,7 +3592,6 @@ window.__ModuleLoader__.load({
 
       return el('section', {
         className: 'tb-page', 'aria-label': t('module.board'),
-        'data-settings': settingsOpen ? 'open' : undefined,
       },
         el('header', { className: 'tb-appbar' },
           el('div', { className: 'tb-modules', role: 'tablist', 'aria-label': t('module.switchAria') },
@@ -3594,7 +3608,7 @@ window.__ModuleLoader__.load({
               ref: settingsButtonRef,
               type: 'button', className: 'tb-iconButton tb-settingsButton',
               title: t('settings.open'), 'aria-label': t('settings.open'),
-              'aria-expanded': settingsOpen,
+              'aria-haspopup': 'dialog', 'aria-expanded': settingsOpen,
               onClick: () => { void openSettings(); },
             }, el(Glyph, { name: 'settings', size: 15 })),
             el(ProjectPicker, {
@@ -3632,8 +3646,7 @@ window.__ModuleLoader__.load({
     }
 
     const CSS = `
-.tb-page{--tb-space-1:4px;--tb-space-2:8px;--tb-space-3:12px;--tb-space-4:16px;--tb-panel-w:0px;box-sizing:border-box;width:100%;min-height:100%;padding:24px calc(var(--tb-panel-w) + clamp(16px,3vw,40px)) 48px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);font-family:var(--dsw-font-family);font-size:13px;line-height:1.45;transition:padding-right .18s ease}
-.tb-page[data-settings=open]{--tb-panel-w:400px}
+.tb-page{--tb-space-1:4px;--tb-space-2:8px;--tb-space-3:12px;--tb-space-4:16px;box-sizing:border-box;width:100%;min-height:100%;padding:24px clamp(16px,3vw,40px) 48px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);font-family:var(--dsw-font-family);font-size:13px;line-height:1.45}
 .tb-page *,.tb-page *::before,.tb-page *::after{box-sizing:border-box}
 .tb-top{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--tb-space-4);flex-wrap:wrap;margin-bottom:var(--tb-space-4)}
 .tb-heading{min-width:220px}
@@ -3784,7 +3797,7 @@ window.__ModuleLoader__.load({
 .tb-chevron{display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary)}
 .tb-pickerButton .tb-chevron{flex:0 0 auto;line-height:0}
 .tb-pickerButtonLabel{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tb-scrim{position:fixed;inset:0;z-index:30;background:transparent}
+.tb-scrim{position:fixed;inset:0;z-index:30;background:color-mix(in srgb,var(--dsw-alias-label-primary) 14%,transparent)}
 .tb-popover{position:absolute;z-index:31;top:calc(100% + 6px);right:0;display:flex;flex-direction:column;width:min(380px,calc(100vw - 32px));max-height:min(70vh,520px);border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-overlay);box-shadow:0 16px 40px color-mix(in srgb,var(--dsw-alias-label-primary) 18%,transparent);overflow:hidden}
 .tb-pickerPop{position:absolute;top:calc(100% + var(--tb-space-2));right:0;left:auto;width:min(380px,calc(100vw - 2 * var(--tb-space-4)));max-width:calc(100vw - 2 * var(--tb-space-4));max-height:min(70vh,520px)}
 .tb-popoverHead{display:flex;align-items:center;gap:var(--tb-space-2);padding:var(--tb-space-3) var(--tb-space-3) var(--tb-space-2)}
@@ -3988,28 +4001,43 @@ a.tb-rowTitle:hover{text-decoration:underline;text-underline-offset:2px}
 .tb-groupBody[hidden]{display:none}
 .tb-groupBody .tb-card{min-width:0}
 .tb-groupBody .tb-columnEmpty{grid-column:1/-1}
-@keyframes tb-settings-in{from{transform:translateX(18px);opacity:.4}to{transform:none;opacity:1}}
-.tb-settingsPanel{position:fixed;z-index:40;top:0;right:0;bottom:0;display:flex;flex-direction:column;width:400px;max-width:100vw;border-left:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-overlay);box-shadow:-18px 0 48px color-mix(in srgb,var(--dsw-alias-label-primary) 18%,transparent);animation:tb-settings-in .18s ease-out}
-.tb-settingsHead{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--tb-space-3);padding:var(--tb-space-4) var(--tb-space-4) var(--tb-space-3);border-bottom:1px solid var(--dsw-alias-border-l1)}
-.tb-settingsHeading{display:flex;flex-direction:column;gap:var(--tb-space-1);min-width:0}
-.tb-settingsTitle{margin:0;font-size:15px;font-weight:650}
-.tb-settingsIntro{margin:0;color:var(--dsw-alias-label-tertiary);font-size:11px}
+@keyframes tb-settings-in{from{opacity:.98;transform:translate(-50%,calc(-50% + 6px))}to{opacity:1;transform:translate(-50%,-50%)}}
+.tb-settingsDialog{position:fixed;z-index:40;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;width:min(520px,calc(100vw - 32px));max-height:min(640px,88vh);border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-overlay);box-shadow:0 2px 10px color-mix(in srgb,var(--dsw-alias-label-primary) 8%,transparent),0 24px 64px color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);animation:tb-settings-in .16s ease-out}
+.tb-settingsHead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 20px 14px}
+.tb-settingsHeading{display:flex;flex-direction:column;gap:4px;min-width:0}
+.tb-settingsEyebrow{margin:0;color:var(--dsw-alias-label-tertiary);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.tb-settingsTitle{margin:0;font-size:17px;font-weight:650;line-height:1.25}
+.tb-settingsIntro{margin:0;max-width:42ch;color:var(--dsw-alias-label-secondary);font-size:12px}
 .tb-settingsClose{flex:0 0 auto}
-.tb-settingsBody{display:flex;flex:1;flex-direction:column;gap:var(--tb-space-3);padding:var(--tb-space-4);overflow-y:auto}
-.tb-settingsFoot{display:flex;align-items:center;gap:var(--tb-space-2);padding:var(--tb-space-3) var(--tb-space-4);border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
+.tb-settingsBody{display:flex;flex:1 1 auto;flex-direction:column;gap:14px;min-height:0;padding:4px 20px 20px;overflow-y:auto}
+.tb-fieldGroup{display:flex;flex-direction:column;gap:6px;min-width:0}
+.tb-pathField{display:flex;align-items:center;gap:8px;height:38px;padding:0 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-tertiary)}
+.tb-pathField:focus-within{border-color:var(--dsw-alias-state-business-primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-state-business-primary) 16%,transparent)}
+.tb-pathField>svg{flex:0 0 auto}
+.tb-pathField input{flex:1;min-width:0;height:36px;padding:0;border:0;outline:0;background:transparent;color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family-mono,monospace);font-size:12.5px}
+.tb-pathField input::placeholder{color:var(--dsw-alias-label-tertiary)}
+.tb-pathClear{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;line-height:0}
+.tb-pathClear svg{display:block}
+.tb-pathClear:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.tb-pathMeta{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:baseline;font-size:11.5px}
+.tb-pathMetaLabel{color:var(--dsw-alias-label-tertiary)}
+.tb-pathValue{color:var(--dsw-alias-label-secondary);font-family:var(--dsw-font-family-mono,monospace);font-size:11.5px;overflow-wrap:anywhere}
+.tb-settingsHintRow{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.tb-linkButton{padding:0;border:0;background:transparent;color:var(--dsw-alias-state-business-primary);font:inherit;font-size:11.5px;white-space:nowrap;cursor:pointer}
+.tb-linkButton:hover{text-decoration:underline}
+.tb-settingsAlert{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 40%,transparent);border-radius:var(--dsw-radius-md);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent);color:var(--dsw-alias-label-primary);font-size:12px}
+.tb-settingsAlert .tb-button{flex:0 0 auto;margin-left:auto}
+.tb-settingsNote{display:flex;align-items:center;gap:6px;margin:0;color:var(--dsw-alias-state-success-primary);font-size:12px}
+.tb-settingsFoot{display:flex;align-items:center;gap:8px;padding:12px 20px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);border-radius:0 0 var(--dsw-radius-lg) var(--dsw-radius-lg)}
 .tb-settingsSpacer{flex:1}
-.tb-settingsFeedback{display:flex;flex-direction:column;align-items:flex-start;gap:var(--tb-space-2)}
-.tb-settingsNote{display:flex;align-items:center;gap:6px;margin:0;color:var(--dsw-alias-state-success-primary);font-size:11px}
-@media (max-width:900px){.tb-page[data-settings=open]{--tb-panel-w:0px}.tb-settingsPanel{width:min(400px,100vw)}}
-@media (prefers-reduced-motion:reduce){.tb-page{transition:none}.tb-settingsPanel{animation:none}.tb-groupChevron{transition:none}}
+.tb-settingsReset{color:var(--dsw-alias-label-tertiary)}
+@media (max-width:640px){.tb-settingsDialog{top:auto;right:8px;bottom:8px;left:8px;width:auto;max-height:88vh;transform:none;animation:none}}
+@media (prefers-reduced-motion:reduce){.tb-settingsDialog{animation:none}.tb-groupChevron{transition:none}}
 .tb-dialog{position:fixed;z-index:40;top:12vh;left:50%;transform:translateX(-50%);width:min(460px,calc(100vw - 32px));display:flex;flex-direction:column;gap:var(--tb-space-3);padding:var(--tb-space-4);border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-overlay);box-shadow:0 24px 60px color-mix(in srgb,var(--dsw-alias-label-primary) 24%,transparent)}
 .tb-dialogTitle{margin:0;font-size:15px;font-weight:650}
 .tb-dialogHint{margin:0;color:var(--dsw-alias-label-tertiary);font-size:11px}
 .tb-dialogError{margin:0;color:var(--dsw-alias-state-error-primary);font-size:11px}
 .tb-dialogActions{display:flex;justify-content:flex-end;gap:var(--tb-space-2)}
-.tb-settingsFacts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px var(--tb-space-2);margin:0;padding:var(--tb-space-2);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1);font-size:11px}
-.tb-settingsFacts dt{color:var(--dsw-alias-label-tertiary);white-space:nowrap}
-.tb-settingsFacts dd{margin:0;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 .tb-buttonPrimary{background:var(--dsw-alias-state-business-primary);border-color:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-bg-base)}
 .tb-buttonPrimary:hover{background:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-bg-base);filter:brightness(1.05)}
 .tb-buttonPrimary:disabled{filter:none}
