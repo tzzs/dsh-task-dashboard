@@ -316,6 +316,65 @@ test('spacing tokens keep cards content-sized with flow actions and full bottom 
   assert.doesNotMatch(actions, /margin[^;]*:\s*-/)
 })
 
+test('the project picker matches the app bar rhythm and anchors its popover', () => {
+  const picker = cssRule('.tb-picker')
+  assert.match(picker, /position:relative/)
+  assert.match(picker, /min-width:0/)
+  assert.match(picker, /max-width:100%/)
+
+  const button = cssRule('.tb-pickerButton')
+  assert.match(button, /height:32px/)
+  assert.match(button, /gap:var\(--tb-space-2\)/)
+  assert.match(button, /padding:0 var\(--tb-space-3\)/)
+  assert.match(button, /border:1px solid var\(--dsw-alias-border-l1\)/)
+  assert.match(button, /border-radius:var\(--dsw-radius-md\)/)
+  assert.match(button, /max-width:min\(320px,60vw\)/)
+  assert.match(button, /font-size:12px/)
+
+  const label = cssRule('.tb-pickerButtonLabel')
+  assert.match(label, /flex:1 1 auto/)
+  assert.match(label, /min-width:0/)
+  assert.match(label, /text-overflow:ellipsis/)
+
+  const chevron = cssRule('.tb-chevron')
+  assert.match(chevron, /align-items:center/)
+  assert.match(chevron, /color:var\(--dsw-alias-label-tertiary\)/)
+
+  const popover = cssRule('.tb-pickerPop')
+  assert.match(popover, /position:absolute/)
+  assert.match(popover, /top:calc\(100% \+ var\(--tb-space-2\)\)/)
+  assert.match(popover, /right:0/)
+  assert.match(popover, /left:auto/)
+  assert.match(popover, /max-width:calc\(100vw - 2 \* var\(--tb-space-4\)\)/)
+
+  const appbar = cssRule('.tb-appbar')
+  assert.match(appbar, /position:relative/)
+  assert.match(appbar, /z-index:32/)
+})
+
+test('the project picker list scrolls under pinned chrome and keeps rows readable', () => {
+  const list = cssRule('.tb-pickerList')
+  assert.match(list, /min-height:0/)
+  assert.match(list, /overflow-y:auto/)
+
+  const row = cssRule('.tb-pickerRow')
+  assert.match(row, /padding:var\(--tb-space-2\) var\(--tb-space-3\)/)
+
+  const selected = cssRule('.tb-pickerRow[data-selected=true]')
+  assert.match(selected, /background:var\(--dsw-alias-bg-layer-2\)/)
+  assert.match(selected, /box-shadow:inset 0 0 0 1px var\(--dsw-alias-border-l2\)/)
+
+  const all = cssRule('.tb-pickerAll')
+  assert.doesNotMatch(all, /border-radius:0/)
+  assert.doesNotMatch(all, /border-bottom/)
+  assert.match(all, /box-shadow:inset 0 -1px 0 var\(--dsw-alias-border-l1\)/)
+
+  const mobile = CSS.slice(CSS.lastIndexOf('@media (max-width:760px){'))
+  assert.match(mobile, /\.tb-picker\{flex:1 1 260px;min-width:0\}/)
+  assert.match(mobile, /\.tb-pickerButton\{width:100%;max-width:none\}/)
+  assert.match(mobile, /\.tb-pickerPop\{width:min\(380px,calc\(100vw - 2 \* var\(--tb-space-4\)\)\)\}/)
+})
+
 test('both locales name every board state and summary status', () => {
   for (const dictionary of [zh, en]) {
     for (const state of STATE_ORDER) assert.equal(typeof dictionary['state.' + state], 'string')

@@ -38,3 +38,38 @@ The scroll-end proof is `screenshots/spacing/after-scroll-bottom.png`.
 ## Verification
 
 `npm run check` and `npm run test:client` pass. The client test pins the tokens, the card's `flex:0 0 auto`, the absence of card `overflow:hidden`, and the action row's normal-flow spacing.
+
+## Project picker in the app bar
+
+The project picker sat beside a 32px square icon button and the connection status but used its own
+rhythm: a 4px internal gap, 8px inline padding, and a chevron that relied on the text baseline. Its
+popover was anchored with `right:0` alone, so a narrow header could push it past the viewport edge,
+and `.tb-pickerList` scrolled without `min-height:0`, which let a long repository list push the
+search header and footer out of the panel.
+
+The fix keeps the same component, callbacks, ARIA roles, and keyboard behaviour:
+
+- `.tb-pickerButton` is 32px high with an 8px internal gap and 12px inline padding, the same
+  border, radius, and hover as `.tb-iconButton` and the module segmented control. The label owns the
+  remaining width and ellipsizes; the chevron is its own centered flex item, tinted with
+  `--dsw-alias-label-tertiary`.
+- `.tb-pickerPop` right-aligns to its trigger with an 8px offset and caps its width at
+  `calc(100vw - 2 * var(--tb-space-4))`. `.tb-appbar` now owns a stacking context (`z-index:32`) so
+  the panel and its scrim stay above the board.
+- `.tb-pickerList` gets `min-height:0`; it is the only scroll container, while the search header and
+  footer stay pinned inside the max-height column.
+- "All projects" is an inset section: 8px side margins, the panel's 12px text inset, and an inset
+  1px divider instead of a square, full-bleed edge.
+- Rows use 8px vertical and 12px horizontal padding. Selection adds an inset `--dsw-alias-border-l2`
+  ring on top of `--dsw-alias-bg-layer-2` so it reads in both light and dark themes. Names and paths
+  keep their `title` tooltips; the status group may shrink and the error label caps at 140px.
+- At `<=760px` the picker grows (`flex:1 1 260px`) to share the header row with the settings button,
+  the trigger fills that width, and the popover stays capped to the viewport.
+
+`npm run test:client` pins the trigger height, gap and padding, the popover anchoring/width rule,
+`min-height:0` on the list, the row and selected-state rules, the inset "All projects" divider, and
+the mobile rules.
+
+`docs/screenshots/watch-project-picker.png` was not regenerated: this environment has no DSH render
+target, so the change was verified through the stylesheet and client tests rather than a new
+screenshot.
