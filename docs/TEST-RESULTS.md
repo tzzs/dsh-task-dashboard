@@ -50,7 +50,7 @@ The first WSL run exposed one test that assumed Windows path semantics for `DSH_
 - Persistence: atomic writes, corrupt files, record cap, removal, redaction, environment paths.
 - HTTP and SSE: state, request fence, method checks, body limits, summary validation, snapshot and delta frames, reconnect, client cap, heartbeat, broken-client isolation.
 - Client: five columns, custom SVG state and Todo icons with decorative accessibility, search across all required fields, summary states, old-summary retention, manual retry, open-session wiring, locale parity, theme variables, long text.
-- Client settings panel: configured value vs. DSH default, placeholder, restore and save payloads, every host error code to a specific message, create-only-on-path-missing, no modal semantics.
+- Client settings dialog: configured value vs. DSH default, placeholder and default-path fill, restore and save payloads, every host error code to a specific message, create-only-on-path-missing, the saved note in place, save disabled until the value changes, aria-modal with a scrim, the Escape close, and the Tab trap.
 - Client grouping: state, source, and repository groups with counts and fixed ordering; grouping mode and collapsed keys persist through a fake storage; corrupt storage reads as empty; `none` returns the five-column board.
 - Task Watch parse: issue and PR normalization, check rollups, reviewer states, merge states, closing references, redaction, bounds, and stable gh error codes.
 - Task Watch query: the entity, state, draft, people, label, and free-text grammar, `@me` resolution, and the structured filters for both lists.

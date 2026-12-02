@@ -33,7 +33,7 @@ v0.1 的核心是 LM 语义摘要。确定性动作行说明刚刚发生了什�
 - 按仓库开启的自动认领，默认关闭，每次认领都有审计记录。
 - 失败横幅写清具体项目与分类原因（host、GitHub remote、仓库不存在、权限、gh 登录、gh 未安装、超时、限流、未知），给出可执行下一步，并按项目单独重试。
 - 「检查无效项」可识别已不存在 / 没有 GitHub remote / host 不可达的监听项，并逐项移除。
-- 可配置项目根目录，默认回退到 DSH 默认工作区，带路径校验（含真实写入探测）、显式创建目录和恢复默认。设置放在右侧面板里，不遮住看板数据，按 Esc 或关闭按钮收起。
+- 可配置项目根目录，默认回退到 DSH 默认工作区，带路径校验（含真实写入探测）、显式创建目录和恢复默认。设置放在居中的模态对话框里，遮罩压暗看板，Tab 不离开对话框，按 Esc、关闭按钮或点击遮罩收起。
 - 认领前自动准备代码：已有 checkout 就 fetch，没有就用 `gh repo clone`，然后在 `.agents/worktrees/<task-id>` 的稳定分支里开发。
 - 中文和英文界面。
 - 不修改 DSH 核心。插件只读会话事件，不写会话日志。
@@ -102,7 +102,7 @@ dsh --profile web --port 0
 
 ### 项目根目录与 worktree
 
-齿轮按钮从右侧打开任务监听设置面板，不遮挡看板数据，按 Esc 或关闭按钮收起。项目根目录是仓库不存在时 clone 的父目录，默认取 DSH 已有的默认工作区（`<Documents>/deepseek-harness/default-workspace`）。面板同时显示默认值、已配置值和当前生效路径，并可以恢复默认。保存前会校验路径：必须是绝对路径、真实目录、可写（会实际创建并删除一个临时探测文件）；目录不存在会提示并可显式创建。保存成功后面板保持打开，新生效路径和「设置已保存」立即可见；配置写入 `<DSH_HOME>/task-dashboard/watch.json`，重启后仍然生效。
+齿轮按钮打开居中的任务监听设置对话框，看板在后面被遮罩压暗。项目根目录是仓库不存在时 clone 的父目录，默认取 DSH 已有的默认工作区（`<Documents>/deepseek-harness/default-workspace`），作为输入框占位提示，并提供「使用默认路径」一键填入。对话框同时显示当前生效路径和「恢复默认」。保存前会校验路径：必须是绝对路径、真实目录、可写（会实际创建并删除一个临时探测文件）；目录不存在会提示并可显式创建。路径没有变化时保存按钮不可用。保存结果留在对话框里：成功后显示「设置已保存」和新的生效路径，失败则显示具体原因。配置写入 `<DSH_HOME>/task-dashboard/watch.json`，重启后仍然生效。
 
 认领前会先准备代码：
 
@@ -189,10 +189,6 @@ Host 把每个会话归约成有界事实，然后调用 `ctx.llm.prepareCall`�
 ![检查无效监听项：清理前](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-invalid-before.png)
 
 ![检查无效监听项：清理后](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-invalid-after.png)
-
-![项目根目录设置面板](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-settings.png)
-
-![保存后的项目根目录与当前生效路径](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-settings-saved.png)
 
 ![已准备的 Issue worktree](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-worktrees.png)
 
