@@ -58,7 +58,7 @@ jobs:
             echo "::error::package.json is $version but the release tag is $TAG."
             exit 1
           fi
-          echo "Publishing @tanzz/dsh-task-board@$version from tag $TAG"
+          echo "Publishing @tanzz/dsh-task-dashboard@$version from tag $TAG"
       - name: Skip an already published version
         id: published
         shell: bash

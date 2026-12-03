@@ -1,5 +1,5 @@
 /poteto-mode 
-你是一名熟悉 DeepSeek Harness（DSH）插件开发的工程师。请实现 DSH Task Board v0.1，并完成构建、自动化测试、真实 DSH 手动验收和 PR 交付。
+你是一名熟悉 DeepSeek Harness（DSH）插件开发的工程师。请实现 DSH Task Dashboard v0.1，并完成构建、自动化测试、真实 DSH 手动验收和 PR 交付。
 
 # 一、产品目标
 
@@ -307,7 +307,7 @@ HTTP + SSE
 
 # 八、HTTP / SSE
 
-## 8.1 GET task-board/state
+## 8.1 GET task-dashboard/state
 
 返回：
 
@@ -318,7 +318,7 @@ HTTP + SSE
   tasks
 }
 
-## 8.2 GET task-board/events
+## 8.2 GET task-dashboard/events
 
 SSE 事件：
 
@@ -330,7 +330,7 @@ SSE 事件：
 
 summary 单独推送，避免普通事件更新覆盖摘要状态。
 
-## 8.3 POST task-board/summary
+## 8.3 POST task-dashboard/summary
 
 请求：
 
@@ -361,8 +361,8 @@ summary 单独推送，避免普通事件更新覆盖摘要状态。
 
 ## 10.1 注册
 
-- main Slot，key = task-board
-- sidebar.panellist，id = task-board
+- main Slot，key = task-dashboard
+- sidebar.panellist，id = task-dashboard
 - sidebar order = 30
 - 中文和英文 locale
 - 使用 DSH 现有会话导航能力打开 Session
@@ -547,7 +547,7 @@ summary 单独推送，避免普通事件更新覆盖摘要状态。
 
 # 十四、交付
 
-1. 创建 feature branch，例如 feat/task-board-mvp。
+1. 创建 feature branch，例如 feat/task-dashboard-mvp。
 2. 实现事件聚合和 Reducer。
 3. 实现 LM 摘要服务、Prompt 和调度器。
 4. 实现 Host HTTP/SSE。

@@ -52,7 +52,7 @@ test('a prepared call receives a bounded prompt, output budget, and low-effort c
   assert.equal(fake.calls[0].config.maxTokens, LIMITS.summaryMaxOutputTokens)
   assert.equal(fake.calls[0].config.reasoningEffort, 'low')
   assert.equal(streamOptions.reasoningEffort, 'low')
-  assert.equal(streamOptions.purpose, 'task-board-summary')
+  assert.equal(streamOptions.purpose, 'task-dashboard-summary')
   assert.equal(streamOptions.sessionId, 'session-alpha')
   assert.ok(streamOptions.system.includes('Use only the facts'))
   const prompt = streamOptions.messages[0].content[0].text

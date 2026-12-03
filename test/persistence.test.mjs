@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { createSummaryPersistence, defaultSummaryPath, resolveDshHome } from '../lib/persistence.js'
+import { createSummaryPersistence, defaultSummaryPath, migrateLegacyDataDir, resolveDshHome } from '../lib/persistence.js'
 import { tempDir } from './helpers.mjs'
 
 function summary(headline, generatedAt = 1_000) {
@@ -16,7 +16,7 @@ function summary(headline, generatedAt = 1_000) {
 test('summaries survive a new persistence instance', async () => {
   const { dir, cleanup } = await tempDir()
   try {
-    const filePath = join(dir, 'task-board', 'summaries.json')
+    const filePath = join(dir, 'task-dashboard', 'summaries.json')
     const first = createSummaryPersistence({ filePath, now: () => 5_000 })
     await first.record('session-a', summary('current'), summary('previous', 900))
     await first.flush()
@@ -120,5 +120,40 @@ test('the DSH home and default path follow the environment', () => {
   const configured = process.platform === 'win32' ? 'E:\\dsh-home' : '/tmp/dsh-home'
   assert.equal(resolveDshHome({ DSH_HOME: configured }), resolve(configured))
   const path = defaultSummaryPath({ DSH_HOME: configured })
-  assert.match(path, /task-board[\\/]summaries\.json$/)
+  assert.match(path, /task-dashboard[\\/]summaries\.json$/)
+})
+
+test('a pre-rename task-board directory is carried over once', async () => {
+  const { dir, cleanup } = await tempDir()
+  try {
+    const legacy = join(dir, 'task-board')
+    await mkdir(legacy, { recursive: true })
+    await writeFile(join(legacy, 'summaries.json'), '{"sessions":{}}\n', 'utf8')
+
+    assert.equal(await migrateLegacyDataDir({ DSH_HOME: dir }), true)
+    const carried = await readFile(join(dir, 'task-dashboard', 'summaries.json'), 'utf8')
+    assert.equal(carried, '{"sessions":{}}\n', 'the summaries move with the directory')
+    await assert.rejects(() => readdir(legacy), 'the legacy directory is gone')
+
+    // A second boot must not undo or repeat the move.
+    assert.equal(await migrateLegacyDataDir({ DSH_HOME: dir }), false)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('an existing task-dashboard directory is never overwritten', async () => {
+  const { dir, cleanup } = await tempDir()
+  try {
+    await mkdir(join(dir, 'task-board'), { recursive: true })
+    await writeFile(join(dir, 'task-board', 'summaries.json'), '{"sessions":{"old":1}}\n', 'utf8')
+    await mkdir(join(dir, 'task-dashboard'), { recursive: true })
+    await writeFile(join(dir, 'task-dashboard', 'summaries.json'), '{"sessions":{"new":1}}\n', 'utf8')
+
+    assert.equal(await migrateLegacyDataDir({ DSH_HOME: dir }), false)
+    const kept = await readFile(join(dir, 'task-dashboard', 'summaries.json'), 'utf8')
+    assert.equal(kept, '{"sessions":{"new":1}}\n', 'the live directory wins')
+  } finally {
+    await cleanup()
+  }
 })

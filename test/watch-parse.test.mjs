@@ -41,7 +41,7 @@ function prRow(overrides = {}) {
     body: '',
     createdAt: '2026-11-29T11:00:00Z',
     updatedAt: '2026-11-29T11:26:48Z',
-    url: 'https://github.com/tzzs/dsh-task-board/pull/12',
+    url: 'https://github.com/tzzs/dsh-task-dashboard/pull/12',
     ...overrides,
   }
 }

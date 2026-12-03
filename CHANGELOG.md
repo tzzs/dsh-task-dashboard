@@ -2,63 +2,63 @@
 
 All notable changes to this project are documented here. Release Please updates this file.
 
-## [0.4.0](https://github.com/tzzs/dsh-task-board/compare/v0.3.0...v0.4.0) (2026-12-03)
+## [0.4.0](https://github.com/tzzs/dsh-task-dashboard/compare/v0.3.0...v0.4.0) (2026-12-03)
 
 
 ### Features
 
-* **board:** dock settings, group tasks, and title sessions from messages ([#20](https://github.com/tzzs/dsh-task-board/issues/20)) ([a44a16b](https://github.com/tzzs/dsh-task-board/commit/a44a16b146b92c82dba1016ba2adfca8ea413529))
+* **board:** dock settings, group tasks, and title sessions from messages ([#20](https://github.com/tzzs/dsh-task-dashboard/issues/20)) ([a44a16b](https://github.com/tzzs/dsh-task-dashboard/commit/a44a16b146b92c82dba1016ba2adfca8ea413529))
 
 
 ### Bug Fixes
 
-* **ci:** publish to npm with trusted publishing instead of a token ([#24](https://github.com/tzzs/dsh-task-board/issues/24)) ([0f25ae6](https://github.com/tzzs/dsh-task-board/commit/0f25ae6fd80bbcecf88d4912ae6cb71c614389a2))
-* **client:** clamp the project picker popover to the viewport ([#23](https://github.com/tzzs/dsh-task-board/issues/23)) ([d0d9526](https://github.com/tzzs/dsh-task-board/commit/d0d9526086d1ca17613d4069fa75763e9dba778c))
-* **client:** harmonise the project picker with the app bar ([#22](https://github.com/tzzs/dsh-task-board/issues/22)) ([d848033](https://github.com/tzzs/dsh-task-board/commit/d848033890d85640779a0d4dfebbe1f5063f6f94))
+* **ci:** publish to npm with trusted publishing instead of a token ([#24](https://github.com/tzzs/dsh-task-dashboard/issues/24)) ([0f25ae6](https://github.com/tzzs/dsh-task-dashboard/commit/0f25ae6fd80bbcecf88d4912ae6cb71c614389a2))
+* **client:** clamp the project picker popover to the viewport ([#23](https://github.com/tzzs/dsh-task-dashboard/issues/23)) ([d0d9526](https://github.com/tzzs/dsh-task-dashboard/commit/d0d9526086d1ca17613d4069fa75763e9dba778c))
+* **client:** harmonise the project picker with the app bar ([#22](https://github.com/tzzs/dsh-task-dashboard/issues/22)) ([d848033](https://github.com/tzzs/dsh-task-dashboard/commit/d848033890d85640779a0d4dfebbe1f5063f6f94))
 
-## [0.3.0](https://github.com/tzzs/dsh-task-board/compare/v0.2.3...v0.3.0) (2026-11-30)
+## [0.3.0](https://github.com/tzzs/dsh-task-dashboard/compare/v0.2.3...v0.3.0) (2026-11-30)
 
 
 ### Features
 
-* add Task Watch with Issues, PRs, Projects, and audited auto-claim ([#13](https://github.com/tzzs/dsh-task-board/issues/13)) ([10530eb](https://github.com/tzzs/dsh-task-board/commit/10530eb7ab8f951fd668206c130a4ef88191cad9))
-* **watch:** prepare a clone and deterministic worktree before a claim ([#19](https://github.com/tzzs/dsh-task-board/issues/19)) ([8717cc1](https://github.com/tzzs/dsh-task-board/commit/8717cc1d1de594fa669f83484b18d1d991f968ef))
+* add Task Watch with Issues, PRs, Projects, and audited auto-claim ([#13](https://github.com/tzzs/dsh-task-dashboard/issues/13)) ([10530eb](https://github.com/tzzs/dsh-task-dashboard/commit/10530eb7ab8f951fd668206c130a4ef88191cad9))
+* **watch:** prepare a clone and deterministic worktree before a claim ([#19](https://github.com/tzzs/dsh-task-dashboard/issues/19)) ([8717cc1](https://github.com/tzzs/dsh-task-dashboard/commit/8717cc1d1de594fa669f83484b18d1d991f968ef))
 
 
 ### Bug Fixes
 
-* **docs:** replace the duplicated Projects screenshot with real states ([#16](https://github.com/tzzs/dsh-task-board/issues/16)) ([35ee984](https://github.com/tzzs/dsh-task-board/commit/35ee98436824139d4a1985db1fff8a06f02f9b56))
-* **watch:** classify invalid watches correctly and add a cleanup entry ([#18](https://github.com/tzzs/dsh-task-board/issues/18)) ([0454a1f](https://github.com/tzzs/dsh-task-board/commit/0454a1f35f1c6f34aad91330ae96d7d34464fa63))
-* **watch:** name each failed project, classify the reason, and retry one at a time ([#17](https://github.com/tzzs/dsh-task-board/issues/17)) ([8822b52](https://github.com/tzzs/dsh-task-board/commit/8822b528d81e6ce9004e9b4f1d824aa666edcc05))
+* **docs:** replace the duplicated Projects screenshot with real states ([#16](https://github.com/tzzs/dsh-task-dashboard/issues/16)) ([35ee984](https://github.com/tzzs/dsh-task-dashboard/commit/35ee98436824139d4a1985db1fff8a06f02f9b56))
+* **watch:** classify invalid watches correctly and add a cleanup entry ([#18](https://github.com/tzzs/dsh-task-dashboard/issues/18)) ([0454a1f](https://github.com/tzzs/dsh-task-dashboard/commit/0454a1f35f1c6f34aad91330ae96d7d34464fa63))
+* **watch:** name each failed project, classify the reason, and retry one at a time ([#17](https://github.com/tzzs/dsh-task-dashboard/issues/17)) ([8822b52](https://github.com/tzzs/dsh-task-dashboard/commit/8822b528d81e6ce9004e9b4f1d824aa666edcc05))
 
-## [0.2.3](https://github.com/tzzs/dsh-task-board/compare/v0.2.2...v0.2.3) (2026-11-28)
-
-
-### Bug Fixes
-
-* **pkg:** guard the [@tanzz](https://github.com/tanzz) package scope with a test ([#9](https://github.com/tzzs/dsh-task-board/issues/9)) ([0a02c2e](https://github.com/tzzs/dsh-task-board/commit/0a02c2e80dac134a19d9876ae9eb9f447c7690b2))
-
-## [0.2.2](https://github.com/tzzs/dsh-task-board/compare/v0.2.1...v0.2.2) (2026-11-28)
+## [0.2.3](https://github.com/tzzs/dsh-task-dashboard/compare/v0.2.2...v0.2.3) (2026-11-28)
 
 
 ### Bug Fixes
 
-* **client:** keep task board cards content-sized with token spacing ([#6](https://github.com/tzzs/dsh-task-board/issues/6)) ([c9522e0](https://github.com/tzzs/dsh-task-board/commit/c9522e0a23b30953d6ce00b87ba7b56bc1b44342))
+* **pkg:** guard the [@tanzz](https://github.com/tanzz) package scope with a test ([#9](https://github.com/tzzs/dsh-task-dashboard/issues/9)) ([0a02c2e](https://github.com/tzzs/dsh-task-dashboard/commit/0a02c2e80dac134a19d9876ae9eb9f447c7690b2))
 
-## [0.2.1](https://github.com/tzzs/dsh-task-board/compare/v0.2.0...v0.2.1) (2026-11-28)
+## [0.2.2](https://github.com/tzzs/dsh-task-dashboard/compare/v0.2.1...v0.2.2) (2026-11-28)
 
 
 ### Bug Fixes
 
-* **ci:** publish from the release workflow ([#4](https://github.com/tzzs/dsh-task-board/issues/4)) ([9724273](https://github.com/tzzs/dsh-task-board/commit/97242736912dd072cf24f9b12f770315eba345b4))
+* **client:** keep task board cards content-sized with token spacing ([#6](https://github.com/tzzs/dsh-task-dashboard/issues/6)) ([c9522e0](https://github.com/tzzs/dsh-task-dashboard/commit/c9522e0a23b30953d6ce00b87ba7b56bc1b44342))
 
-## [0.2.0](https://github.com/tzzs/dsh-task-board/compare/v0.1.0...v0.2.0) (2026-11-28)
+## [0.2.1](https://github.com/tzzs/dsh-task-dashboard/compare/v0.2.0...v0.2.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* **ci:** publish from the release workflow ([#4](https://github.com/tzzs/dsh-task-dashboard/issues/4)) ([9724273](https://github.com/tzzs/dsh-task-dashboard/commit/97242736912dd072cf24f9b12f770315eba345b4))
+
+## [0.2.0](https://github.com/tzzs/dsh-task-dashboard/compare/v0.1.0...v0.2.0) (2026-11-28)
 
 
 ### Features
 
-* add multi-session Task Board with LM summaries ([#1](https://github.com/tzzs/dsh-task-board/issues/1)) ([c9cc0c6](https://github.com/tzzs/dsh-task-board/commit/c9cc0c6763df6be65d0ee5477dc58449a24da35b))
+* add multi-session Task Dashboard with LM summaries ([#1](https://github.com/tzzs/dsh-task-dashboard/issues/1)) ([c9cc0c6](https://github.com/tzzs/dsh-task-dashboard/commit/c9cc0c6763df6be65d0ee5477dc58449a24da35b))
 
 ## 0.1.0
 
-- Initial Task Board implementation with five board states, bounded LM semantic summaries, SSE updates, and Chinese and English UI.
+- Initial Task Dashboard implementation with five board states, bounded LM semantic summaries, SSE updates, and Chinese and English UI.

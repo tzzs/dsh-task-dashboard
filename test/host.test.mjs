@@ -65,20 +65,20 @@ test('the host plugin registers three routes, ingests live sessions, and forward
       },
     }
 
-    assert.equal(name, 'task-board')
+    assert.equal(name, 'task-dashboard')
     assert.deepEqual(inject, ['webServer', 'sessions', 'llm', 'connection'])
     apply(ctx)
     await flush()
 
     assert.deepEqual([...routes.keys()].sort(), [
-      '/task-board/events', '/task-board/state', '/task-board/summary',
-      '/task-board/watch', '/task-board/watch/refresh', '/task-board/watch/repos',
-      '/task-board/watch/settings', '/task-board/watch/start', '/task-board/watch/verify',
+      '/task-dashboard/events', '/task-dashboard/state', '/task-dashboard/summary',
+      '/task-dashboard/watch', '/task-dashboard/watch/refresh', '/task-dashboard/watch/repos',
+      '/task-dashboard/watch/settings', '/task-dashboard/watch/start', '/task-dashboard/watch/verify',
     ])
     assert.deepEqual([...listeners.keys()].sort(), ['session/created', 'session/disposed', 'session/event', 'workspace/session-archived', 'workspace/session-unarchiving'])
 
     const first = new FakeResponse()
-    routes.get('/task-board/state').handler(fakeRequest({ method: 'GET' }), first)
+    routes.get('/task-dashboard/state').handler(fakeRequest({ method: 'GET' }), first)
     await flush()
     const firstBody = first.json()
     assert.equal(firstBody.ok, true)
@@ -91,20 +91,20 @@ test('the host plugin registers three routes, ingests live sessions, and forward
       data: { turn: 1, step: 1, callId: 'c1', name: 'bash', arguments: '{"command":"ls"}' },
     })
     const second = new FakeResponse()
-    routes.get('/task-board/state').handler(fakeRequest({ method: 'GET' }), second)
+    routes.get('/task-dashboard/state').handler(fakeRequest({ method: 'GET' }), second)
     await flush()
     assert.equal(second.json().tasks[0].currentTool.name, 'bash')
     assert.equal(second.json().tasks[0].state, 'running')
 
     listeners.get('workspace/session-archived')({ sessionId: 'session-alpha' })
     const archived = new FakeResponse()
-    routes.get('/task-board/state').handler(fakeRequest({ method: 'GET' }), archived)
+    routes.get('/task-dashboard/state').handler(fakeRequest({ method: 'GET' }), archived)
     await flush()
     assert.equal(archived.json().tasks[0].state, 'ended')
     assert.equal(archived.json().tasks[0].stateReason.code, 'archived')
     listeners.get('workspace/session-unarchiving')({ sessionId: 'session-alpha' })
     const unarchived = new FakeResponse()
-    routes.get('/task-board/state').handler(fakeRequest({ method: 'GET' }), unarchived)
+    routes.get('/task-dashboard/state').handler(fakeRequest({ method: 'GET' }), unarchived)
     await flush()
     assert.equal(unarchived.json().tasks[0].state, 'running')
     listeners.get('session/disposed')(session)

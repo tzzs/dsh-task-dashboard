@@ -1,16 +1,16 @@
-# DSH Task Board
+# DSH Task Dashboard
 
-[![CI](https://github.com/tzzs/dsh-task-board/actions/workflows/ci.yml/badge.svg)](https://github.com/tzzs/dsh-task-board/actions/workflows/ci.yml)
-[![npm version](https://img.shields.io/npm/v/@tanzz/dsh-task-board.svg)](https://www.npmjs.com/package/@tanzz/dsh-task-board)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/tzzs/dsh-task-board/blob/main/LICENSE)
+[![CI](https://github.com/tzzs/dsh-task-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/tzzs/dsh-task-dashboard/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/@tanzz/dsh-task-dashboard.svg)](https://www.npmjs.com/package/@tanzz/dsh-task-dashboard)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/tzzs/dsh-task-dashboard/blob/main/LICENSE)
 
-A Task Board bundle for DeepSeek Harness that turns many sessions into one five-column board and asks the session's own model for a short, honest progress summary.
+A Task Dashboard bundle for DeepSeek Harness that turns many sessions into one five-column board and asks the session's own model for a short, honest progress summary.
 
-![Task Board, Chinese UI](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh.png)
+![Task Dashboard, Chinese UI](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/board-zh.png)
 
 ## Why
 
-A DSH user can have several sessions running at once. The sidebar shows which one is selected, not what each one is doing, how far it got, what is blocking it, or whether a background job is still alive. Task Board reads the event log of every visible session and answers those questions without a second dashboard service.
+A DSH user can have several sessions running at once. The sidebar shows which one is selected, not what each one is doing, how far it got, what is blocking it, or whether a background job is still alive. Task Dashboard reads the event log of every visible session and answers those questions without a second dashboard service.
 
 The core of v0.1 is the LM semantic summary. A deterministic action line tells you what just happened. The semantic summary tells you what it means, what is at risk, and what comes next.
 
@@ -60,10 +60,10 @@ There are two install paths. Both register the same bundle in a DSH profile.
 
 ### From npm
 
-The package is published as `@tanzz/dsh-task-board`. This path is available after the first npm release.
+The package is published as `@tanzz/dsh-task-dashboard`. This path is available after the first npm release.
 
 ```bash
-dsh plugin --profile web add @tanzz/dsh-task-board
+dsh plugin --profile web add @tanzz/dsh-task-dashboard
 dsh --profile web --port 0
 ```
 
@@ -72,11 +72,11 @@ dsh --profile web --port 0
 Use this while developing the plugin or when you want to run an unreleased commit.
 
 ```bash
-dsh plugin --profile web add 'E:\workspaces\dsh-task-board'
+dsh plugin --profile web add 'E:\workspaces\dsh-task-dashboard'
 dsh --profile web --port 0
 ```
 
-On POSIX, use `/path/to/dsh-task-board`. DSH profile management uses pnpm, which corepack can provide. For an isolated acceptance profile, set `DSH_HOME` before the two commands.
+On POSIX, use `/path/to/dsh-task-dashboard`. DSH profile management uses pnpm, which corepack can provide. For an isolated acceptance profile, set `DSH_HOME` before the two commands.
 
 Open the printed URL, then choose `Tasks` / `任务` in the sidebar. The plugin registers a main panel and a sidebar entry at order 30.
 
@@ -102,7 +102,7 @@ GitHub), or by status. Each header shows its count and collapses on click. The
 chosen mode and the collapsed groups are stored in the browser, so the next
 visit opens the same layout.
 
-![Board grouped by repository](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-groups.png)
+![Board grouped by repository](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/board-groups.png)
 
 ### Task Watch
 
@@ -143,7 +143,7 @@ action. The path is validated before saving: absolute, a real directory,
 writable (probed by writing and removing a temporary file), and creatable on
 request. A missing directory offers `Create directory`. Saving keeps the panel
 open so the new effective path and the success state are visible immediately;
-the setting is persisted to `<DSH_HOME>/task-board/watch.json` and survives a
+the setting is persisted to `<DSH_HOME>/task-dashboard/watch.json` and survives a
 restart.
 
 A claim prepares work before it starts a session:
@@ -163,7 +163,7 @@ Auto-claim is off by default and switched per repository in the `Projects` tab.
 When it is on, a newly opened issue starts one DSH session automatically. The
 first load of a repository records its current issues, so enabling the switch
 never releases a backlog. Every automated start is recorded in
-`<DSH_HOME>/task-board/watch.json` and listed under the `Projects` tab with its
+`<DSH_HOME>/task-dashboard/watch.json` and listed under the `Projects` tab with its
 repository, issue, trigger, and session.
 
 The plugin never merges anything, and the claim prompt tells the session not to
@@ -171,7 +171,7 @@ merge either.
 
 ### Configure LM summaries
 
-Task Board does not need a new API key or a separate model service. It uses the model capability already available in the DSH profile:
+Task Dashboard does not need a new API key or a separate model service. It uses the model capability already available in the DSH profile:
 
 1. The target session's latest `request/header` route.
 2. `agentDefaultModel` from the profile.
@@ -179,7 +179,7 @@ Task Board does not need a new API key or a separate model service. It uses the 
 
 No vendor, model name, or key is hardcoded. If no route can be prepared, the card shows a failed summary with a retry button. Rule-built text is never presented as an LM summary.
 
-Summaries are stored in `<DSH_HOME>/task-board/summaries.json`, capped at 200 sessions. The plugin never appends to a session log.
+Summaries are stored in `<DSH_HOME>/task-dashboard/summaries.json`, capped at 200 sessions. The plugin never appends to a session log.
 
 ## How summaries are produced
 
@@ -202,12 +202,12 @@ The summary call has a 2000 token output cap. When the route advertises reasonin
 - Request bodies are capped at 16 KiB. Methods and content types are checked.
 - Tool arguments are cut to 160 characters, tool results to 240, assistant excerpts to 500. The model gets at most 8 recent key events and 12000 characters total.
 - Secrets are redacted before storage, before the prompt, and before the page. This covers private key blocks, Bearer values, JWTs, common API key prefixes, named token/secret assignments, and URL credentials.
-- Summaries are stored in `<DSH_HOME>/task-board/summaries.json`, capped at 200 sessions, with an atomic write. No logs, prompts, or transcripts are stored there.
+- Summaries are stored in `<DSH_HOME>/task-dashboard/summaries.json`, capped at 200 sessions, with an atomic write. No logs, prompts, or transcripts are stored there.
 - The plugin never appends to a session log.
 - Task Watch reads GitHub through the `gh` CLI. The plugin stores no GitHub
   credential and no GitHub payload.
 - The watched repositories, the seen-issue watermark, and the claim audit live in
-  `<DSH_HOME>/task-board/watch.json`, with an atomic write.
+  `<DSH_HOME>/task-dashboard/watch.json`, with an atomic write.
 - Auto-claim is opt-in per repository, needs an existing local checkout, and is
   audited. No code path in the plugin merges a pull request.
 
@@ -215,42 +215,42 @@ The summary call has a 2000 token output cap. When the route advertises reasonin
 
 | Chinese | English |
 | --- | --- |
-| ![Chinese board](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh.png) | ![English board](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-en.png) |
-| ![Expanded summary](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh-expanded.png) | ![Expanded summary in English](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-en-expanded.png) |
+| ![Chinese board](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/board-zh.png) | ![English board](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/board-en.png) |
+| ![Expanded summary](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/board-zh-expanded.png) | ![Expanded summary in English](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/board-en-expanded.png) |
 
 Search and restart recovery:
 
-![Search by summary](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh-search.png)
+![Search by summary](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/board-zh-search.png)
 
-![Restart recovery](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-restart.png)
+![Restart recovery](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/board-restart.png)
 
 Task Watch, with real repositories:
 
-![Task Watch board](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-board.png)
+![Task Watch board](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-board.png)
 
-![Task Board list view](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-list.png)
+![Task Dashboard list view](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/board-list.png)
 
-![Task Watch issues](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-issues.png)
+![Task Watch issues](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-issues.png)
 
-![Task Watch pull requests](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-prs.png)
+![Task Watch pull requests](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-prs.png)
 
-![Task Watch projects with all sources connected and the claim audit](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-projects.png)
+![Task Watch projects with all sources connected and the claim audit](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-projects.png)
 
-![Task Watch failure banner with per-project reasons and retry](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-failures.png)
+![Task Watch failure banner with per-project reasons and retry](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-failures.png)
 
-![Task Watch filters](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-filters.png)
+![Task Watch filters](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-filters.png)
 
-![Task Watch with the failed source selected alone](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-disconnected.png)
+![Task Watch with the failed source selected alone](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-disconnected.png)
 
-![Check watched items, before cleanup](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-invalid-before.png)
+![Check watched items, before cleanup](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-invalid-before.png)
 
-![After removing the invalid watch](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-invalid-after.png)
+![After removing the invalid watch](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-invalid-after.png)
 
-![Project root settings panel](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-settings.png)
+![Project root settings panel](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-settings.png)
 
-![A saved project root and the effective path](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-settings-saved.png)
+![A saved project root and the effective path](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-settings-saved.png)
 
-![Prepared issue worktree](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-worktrees.png)
+![Prepared issue worktree](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-worktrees.png)
 
 
 ## Development
@@ -281,11 +281,11 @@ The publish job needs a repository secret named `NPM_TOKEN` with publish access 
 
 ## Documentation
 
-- [Architecture](https://github.com/tzzs/dsh-task-board/blob/main/docs/ARCHITECTURE.md)
-- [Event and wire contract](https://github.com/tzzs/dsh-task-board/blob/main/docs/EVENT-CONTRACT.md)
-- [Task Watch spec](https://github.com/tzzs/dsh-task-board/blob/main/docs/WATCH-SPEC.md)
-- [Manual acceptance](https://github.com/tzzs/dsh-task-board/blob/main/docs/MANUAL-ACCEPTANCE.md)
-- [Test results](https://github.com/tzzs/dsh-task-board/blob/main/docs/TEST-RESULTS.md)
+- [Architecture](https://github.com/tzzs/dsh-task-dashboard/blob/main/docs/ARCHITECTURE.md)
+- [Event and wire contract](https://github.com/tzzs/dsh-task-dashboard/blob/main/docs/EVENT-CONTRACT.md)
+- [Task Watch spec](https://github.com/tzzs/dsh-task-dashboard/blob/main/docs/WATCH-SPEC.md)
+- [Manual acceptance](https://github.com/tzzs/dsh-task-dashboard/blob/main/docs/MANUAL-ACCEPTANCE.md)
+- [Test results](https://github.com/tzzs/dsh-task-dashboard/blob/main/docs/TEST-RESULTS.md)
 
 ## Known limits
 

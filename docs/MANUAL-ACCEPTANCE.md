@@ -3,20 +3,20 @@
 ## Environment
 
 - DSH `0.2.2-rc.5`, Windows 11.
-- Isolated DSH home: `E:\workspaces\dsh-task-board\.dsh-test`.
-- Profile: `web`, created from the shipped web profile and installed with `@tanzz/dsh-task-board`.
-- Plugin path: `E:\workspaces\dsh-task-board`.
+- Isolated DSH home: `E:\workspaces\dsh-task-dashboard\.dsh-test`.
+- Profile: `web`, created from the shipped web profile and installed with `@tanzz/dsh-task-dashboard`.
+- Plugin path: `E:\workspaces\dsh-task-dashboard`.
 - Model route: the profile default, `magpie` / `group/default`. No plugin-specific key or vendor setting.
 
 Install:
 
 ```powershell
-$env:DSH_HOME = 'E:\workspaces\dsh-task-board\.dsh-test'
-dsh plugin --profile web add 'E:\workspaces\dsh-task-board'
+$env:DSH_HOME = 'E:\workspaces\dsh-task-dashboard\.dsh-test'
+dsh plugin --profile web add 'E:\workspaces\dsh-task-dashboard'
 dsh --profile web --port 0 --no-open
 ```
 
-The server prints a tokenized URL. The browser opened it, then the Task Board was selected from the sidebar.
+The server prints a tokenized URL. The browser opened it, then the Task Dashboard was selected from the sidebar.
 
 ## Sessions used
 
@@ -91,7 +91,7 @@ Live verification in the same desktop profile produced two consecutive automatic
 
 ## Notes and known limits
 
-- The Task Board does not treat a missing job settlement as completion. The attention card from the sandbox failure is the intended behavior for an explicit job failure.
+- The Task Dashboard does not treat a missing job settlement as completion. The attention card from the sandbox failure is the intended behavior for an explicit job failure.
 - The task board never writes to a session log. Summaries live in the plugin-owned JSON file.
 - The interrupted session after the restart shows `Turn 1 was interrupted`, which is the correct attention state for a crash-orphaned turn.
 - The empty session created by opening the app has no summary until the user asks for one or sends a turn. This is intentional; no automatic summary storm on restore.
@@ -104,7 +104,7 @@ Live verification in the same desktop profile produced two consecutive automatic
 
 - DSH `0.2.2-rc.5`, Windows 11.
 - Profile: `web-accept`, a copy of the shipped web profile with
-  `@tanzz/dsh-task-board` linked from `E:\workspaces\dsh-task-board`.
+  `@tanzz/dsh-task-dashboard` linked from `E:\workspaces\dsh-task-dashboard`.
 - The profile used the real DSH home, so the board rendered the real sessions
   already present on the machine. No test session logs were copied.
 - `gh` was authenticated as the repository owner. The plugin invoked only
@@ -113,7 +113,7 @@ Live verification in the same desktop profile produced two consecutive automatic
 
 | Repository | Local path | Data |
 | --- | --- | --- |
-| `tzzs/dsh-task-board` | `E:\workspaces\dsh-task-board` | open PRs #11 and #12, merged PRs |
+| `tzzs/dsh-task-dashboard` | `E:\workspaces\dsh-task-dashboard` | open PRs #11 and #12, merged PRs |
 | `tzzs/dsh-git-workspace` | `E:\workspaces\dsh-git` | open issue #2 and its PR history |
 | `tzzs/agentx` | `E:\workspaces\opencode-adapter` | closed issue #15 and the recent PR history |
 | `tzzs/no-such-repo-for-task-watch` | empty | intentional `repo-not-found` state for the disconnected evidence |
@@ -210,7 +210,7 @@ Every acceptance screenshot is a distinct capture. `watch-projects.png` and
 
 The `no-such-repo-for-task-watch` entry came from the acceptance run itself: it
 was added to demonstrate the failure state and persisted in
-`<DSH_HOME>/task-board/watch.json`. No code default or test fixture seeds it.
+`<DSH_HOME>/task-dashboard/watch.json`. No code default or test fixture seeds it.
 Several acceptance processes from earlier runs were still alive, each had loaded
 the four-repository list, and their periodic refresh wrote the stale list back
 after the file was cleaned. The running desktop app did the same. The final
@@ -229,8 +229,8 @@ The local desktop profile at `~/.dsh/profiles/desktop/package.json` already
 carried the link and the bundle entry:
 
 ```json
-"dependencies": { "@tanzz/dsh-task-board": "link:E:/workspaces/dsh-task-board" }
-"dsh": { "profile": { "bundles": [ ..., "@tanzz/dsh-task-board" ] } }
+"dependencies": { "@tanzz/dsh-task-dashboard": "link:E:/workspaces/dsh-task-dashboard" }
+"dsh": { "profile": { "bundles": [ ..., "@tanzz/dsh-task-dashboard" ] } }
 ```
 
 The link resolves through the DSH-managed pnpm 11 install, and the desktop app
@@ -244,4 +244,4 @@ The local `pnpm` on PATH is 10.25.0 while the profile was installed by
 the plugin loads, so the app was restarted against it instead of rebuilding the
 profile with a mismatched pnpm.
 
-![Desktop sidebar and Task Board](screenshots/desktop-sidebar.png)
+![Desktop sidebar and Task Dashboard](screenshots/desktop-sidebar.png)

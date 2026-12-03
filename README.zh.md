@@ -1,12 +1,12 @@
 # DSH 任务看板
 
-[![CI](https://github.com/tzzs/dsh-task-board/actions/workflows/ci.yml/badge.svg)](https://github.com/tzzs/dsh-task-board/actions/workflows/ci.yml)
-[![npm version](https://img.shields.io/npm/v/@tanzz/dsh-task-board.svg)](https://www.npmjs.com/package/@tanzz/dsh-task-board)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/tzzs/dsh-task-board/blob/main/LICENSE)
+[![CI](https://github.com/tzzs/dsh-task-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/tzzs/dsh-task-dashboard/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/@tanzz/dsh-task-dashboard.svg)](https://www.npmjs.com/package/@tanzz/dsh-task-dashboard)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/tzzs/dsh-task-dashboard/blob/main/LICENSE)
 
 把多个 DeepSeek Harness 会话汇总成五列看板，并用会话自己的模型生成简短、可信的进展摘要。
 
-![任务看板](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh.png)
+![任务看板](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/board-zh.png)
 
 ## 为什么做
 
@@ -44,10 +44,10 @@ v0.1 的核心是 LM 语义摘要。确定性动作行说明刚刚发生了什�
 
 ### 从 npm 安装
 
-包名是 `@tanzz/dsh-task-board`。首次 npm 发版后可用。
+包名是 `@tanzz/dsh-task-dashboard`。首次 npm 发版后可用。
 
 ```bash
-dsh plugin --profile web add @tanzz/dsh-task-board
+dsh plugin --profile web add @tanzz/dsh-task-dashboard
 dsh --profile web --port 0
 ```
 
@@ -56,11 +56,11 @@ dsh --profile web --port 0
 开发插件或运行未发布 commit 时使用。
 
 ```bash
-dsh plugin --profile web add 'E:\workspaces\dsh-task-board'
+dsh plugin --profile web add 'E:\workspaces\dsh-task-dashboard'
 dsh --profile web --port 0
 ```
 
-在 POSIX 系统上把路径换成 `/path/to/dsh-task-board`。DSH 的 profile 管理使用 pnpm，corepack 可以提供。如果要做隔离验收，先设置 `DSH_HOME` 再执行这两条命令。
+在 POSIX 系统上把路径换成 `/path/to/dsh-task-dashboard`。DSH 的 profile 管理使用 pnpm，corepack 可以提供。如果要做隔离验收，先设置 `DSH_HOME` 再执行这两条命令。
 
 打开命令输出的 URL，然后在侧边栏选择「任务」。插件注册一个主面板和一个 order 为 30 的侧边栏入口。
 
@@ -82,7 +82,7 @@ dsh --profile web --port 0
 
 「分组方式」可在五列状态看板和分组列表之间切换：按仓库、按来源（会话 / GitHub）、按状态。组头显示任务数，点击折叠或展开。分组方式和每个组的折叠状态保存在浏览器里，下次打开保持同一布局。
 
-![按仓库分组的看板](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-groups.png)
+![按仓库分组的看板](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/board-groups.png)
 
 ### 任务监听
 
@@ -102,7 +102,7 @@ dsh --profile web --port 0
 
 ### 项目根目录与 worktree
 
-齿轮按钮从右侧打开任务监听设置面板，不遮挡看板数据，按 Esc 或关闭按钮收起。项目根目录是仓库不存在时 clone 的父目录，默认取 DSH 已有的默认工作区（`<Documents>/deepseek-harness/default-workspace`）。面板同时显示默认值、已配置值和当前生效路径，并可以恢复默认。保存前会校验路径：必须是绝对路径、真实目录、可写（会实际创建并删除一个临时探测文件）；目录不存在会提示并可显式创建。保存成功后面板保持打开，新生效路径和「设置已保存」立即可见；配置写入 `<DSH_HOME>/task-board/watch.json`，重启后仍然生效。
+齿轮按钮从右侧打开任务监听设置面板，不遮挡看板数据，按 Esc 或关闭按钮收起。项目根目录是仓库不存在时 clone 的父目录，默认取 DSH 已有的默认工作区（`<Documents>/deepseek-harness/default-workspace`）。面板同时显示默认值、已配置值和当前生效路径，并可以恢复默认。保存前会校验路径：必须是绝对路径、真实目录、可写（会实际创建并删除一个临时探测文件）；目录不存在会提示并可显式创建。保存成功后面板保持打开，新生效路径和「设置已保存」立即可见；配置写入 `<DSH_HOME>/task-dashboard/watch.json`，重启后仍然生效。
 
 认领前会先准备代码：
 
@@ -115,7 +115,7 @@ dsh --profile web --port 0
 
 ### 自动认领
 
-自动认领默认关闭，在 `Projects` 页签里按仓库切换。开启后，新出现的 Issue 会自动创建一个 DSH 会话。仓库第一次加载会记录当时的 Issue 列表，所以打开开关不会把历史存量一次性放出去。每次自动认领都会写进 `<DSH_HOME>/task-board/watch.json`，并在 `Projects` 页签下列出仓库、Issue、触发方式和会话 ID。
+自动认领默认关闭，在 `Projects` 页签里按仓库切换。开启后，新出现的 Issue 会自动创建一个 DSH 会话。仓库第一次加载会记录当时的 Issue 列表，所以打开开关不会把历史存量一次性放出去。每次自动认领都会写进 `<DSH_HOME>/task-dashboard/watch.json`，并在 `Projects` 页签下列出仓库、Issue、触发方式和会话 ID。
 
 插件不会做任何 merge，认领提示里也明确要求会话不要 merge。
 
@@ -129,7 +129,7 @@ dsh --profile web --port 0
 
 代码里没有供应商绑定、没有硬编码模型名、没有密钥。如果找不到可用路由，卡片显示摘要失败和重试，绝不会用规则文本冒充 LM 摘要。
 
-摘要保存在 `<DSH_HOME>/task-board/summaries.json`，最多 200 个会话。插件不会向会话日志追加事件。
+摘要保存在 `<DSH_HOME>/task-dashboard/summaries.json`，最多 200 个会话。插件不会向会话日志追加事件。
 
 ## 摘要怎么生成
 
@@ -152,49 +152,49 @@ Host 把每个会话归约成有界事实，然后调用 `ctx.llm.prepareCall`�
 - 请求体上限 16 KiB，检查方法和 content-type。
 - 工具参数截断到 160 字符，工具结果 240 字符，assistant 摘录 500 字符。模型最多收到最近 8 条关键事件和 12000 字符。
 - Secret 在存储前、进入 Prompt 前、到达页面前都会脱敏。覆盖私钥块、Bearer、JWT、常见 API Key 前缀、命名的 token/secret 赋值、URL 凭据。
-- 摘要保存在 `<DSH_HOME>/task-board/summaries.json`，最多 200 个会话，原子写入。不保存日志、Prompt 或完整转录。
+- 摘要保存在 `<DSH_HOME>/task-dashboard/summaries.json`，最多 200 个会话，原子写入。不保存日志、Prompt 或完整转录。
 - 插件不会向会话日志追加事件。
 
 ## 截图
 
 | 中文 | English |
 | --- | --- |
-| ![中文看板](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh.png) | ![英文看板](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-en.png) |
-| ![展开摘要](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh-expanded.png) | ![英文展开摘要](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-en-expanded.png) |
+| ![中文看板](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/board-zh.png) | ![英文看板](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/board-en.png) |
+| ![展开摘要](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/board-zh-expanded.png) | ![英文展开摘要](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/board-en-expanded.png) |
 
 搜索和重启恢复：
 
-![按摘要搜索](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-zh-search.png)
+![按摘要搜索](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/board-zh-search.png)
 
-![重启恢复](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-restart.png)
+![重启恢复](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/board-restart.png)
 
 任务监听，真实仓库数据：
 
-![任务监听看板](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-board.png)
+![任务监听看板](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-board.png)
 
-![任务看板列表视图](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/board-list.png)
+![任务看板列表视图](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/board-list.png)
 
-![任务监听 Issues](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-issues.png)
+![任务监听 Issues](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-issues.png)
 
-![任务监听 PRs](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-prs.png)
+![任务监听 PRs](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-prs.png)
 
-![任务监听 Projects：全部连接成功与认领记录](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-projects.png)
+![任务监听 Projects：全部连接成功与认领记录](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-projects.png)
 
-![任务监听失败横幅：逐项目原因与单独重试](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-failures.png)
+![任务监听失败横幅：逐项目原因与单独重试](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-failures.png)
 
-![任务监听筛选弹层](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-filters.png)
+![任务监听筛选弹层](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-filters.png)
 
-![任务监听：只选中失败仓库时的未连接态](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-disconnected.png)
+![任务监听：只选中失败仓库时的未连接态](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-disconnected.png)
 
-![检查无效监听项：清理前](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-invalid-before.png)
+![检查无效监听项：清理前](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-invalid-before.png)
 
-![检查无效监听项：清理后](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-invalid-after.png)
+![检查无效监听项：清理后](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-invalid-after.png)
 
-![项目根目录设置面板](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-settings.png)
+![项目根目录设置面板](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-settings.png)
 
-![保存后的项目根目录与当前生效路径](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-settings-saved.png)
+![保存后的项目根目录与当前生效路径](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-settings-saved.png)
 
-![已准备的 Issue worktree](https://raw.githubusercontent.com/tzzs/dsh-task-board/main/docs/screenshots/watch-worktrees.png)
+![已准备的 Issue worktree](https://raw.githubusercontent.com/tzzs/dsh-task-dashboard/main/docs/screenshots/watch-worktrees.png)
 
 
 ## 开发
@@ -225,11 +225,11 @@ npm run package:check  # npm pack 的实际内容
 
 ## 文档
 
-- [架构](https://github.com/tzzs/dsh-task-board/blob/main/docs/ARCHITECTURE.md)
-- [事件与接口契约](https://github.com/tzzs/dsh-task-board/blob/main/docs/EVENT-CONTRACT.md)
-- [任务监听规格](https://github.com/tzzs/dsh-task-board/blob/main/docs/WATCH-SPEC.md)
-- [真机验收](https://github.com/tzzs/dsh-task-board/blob/main/docs/MANUAL-ACCEPTANCE.md)
-- [测试结果](https://github.com/tzzs/dsh-task-board/blob/main/docs/TEST-RESULTS.md)
+- [架构](https://github.com/tzzs/dsh-task-dashboard/blob/main/docs/ARCHITECTURE.md)
+- [事件与接口契约](https://github.com/tzzs/dsh-task-dashboard/blob/main/docs/EVENT-CONTRACT.md)
+- [任务监听规格](https://github.com/tzzs/dsh-task-dashboard/blob/main/docs/WATCH-SPEC.md)
+- [真机验收](https://github.com/tzzs/dsh-task-dashboard/blob/main/docs/MANUAL-ACCEPTANCE.md)
+- [测试结果](https://github.com/tzzs/dsh-task-dashboard/blob/main/docs/TEST-RESULTS.md)
 
 ## 已知限制
 

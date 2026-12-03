@@ -1,5 +1,5 @@
 /**
- * Host half of the Task Board bundle.
+ * Host half of the Task Dashboard bundle.
  *
  * The session event feed is reduced per session, the summary scheduler owns
  * one in-flight LM request per session, and three exact Web routes expose the
@@ -9,7 +9,7 @@
 
 import { ROUTES, VERSION } from './lib/constants.js'
 import { createRoutes } from './lib/http/routes.js'
-import { createSummaryPersistence } from './lib/persistence.js'
+import { createSummaryPersistence, migrateLegacyDataDir } from './lib/persistence.js'
 import { createTaskStore } from './lib/store.js'
 import { restorePersistedSessions } from './lib/restore.js'
 import { createSummaryScheduler } from './lib/summary/scheduler.js'
@@ -22,7 +22,7 @@ import { createWatchStore } from './lib/watch/store.js'
 import { createWorktreePreparer } from './lib/watch/worktree.js'
 import { isDefaultWorkspacePath } from './lib/watch/settings.js'
 
-export const name = 'task-board'
+export const name = 'task-dashboard'
 export const inject = ['webServer', 'sessions', 'llm', 'connection']
 
 function loggerOf(ctx) {
@@ -73,7 +73,7 @@ export function apply(ctx) {
       store.setSummary(sessionId, summary)
       void persistence.record(sessionId, summary, previous).catch(() => {})
     },
-    onError: (sessionId, code) => logger.warn(`task-board: summary error for ${sessionId} (${code})`),
+    onError: (sessionId, code) => logger.warn(`task-dashboard: summary error for ${sessionId} (${code})`),
   })
   const watchStore = createWatchStore({ logger })
   const watch = createWatchService({
@@ -115,9 +115,13 @@ export function apply(ctx) {
     try {
       store.ingestSession(session)
     } catch (error) {
-      logger.warn(`task-board: session ingest failed (${error?.code ?? 'unknown'})`)
+      logger.warn(`task-dashboard: session ingest failed (${error?.code ?? 'unknown'})`)
     }
   }
+
+  // Runs before the stores read anything: the rename moved the data directory,
+  // so an upgraded install must find its summaries and watch settings again.
+  void migrateLegacyDataDir(process.env, logger)
 
   ctx.effect(() => {
     const disposers = []
@@ -149,7 +153,7 @@ export function apply(ctx) {
           scheduler.note(String(session.id), classification)
         }
       } catch (error) {
-        logger.warn(`task-board: event handling failed (${error?.code ?? 'unknown'})`)
+        logger.warn(`task-dashboard: event handling failed (${error?.code ?? 'unknown'})`)
       }
     })
     const offArchived = safeOn(ctx, 'workspace/session-archived', ({ sessionId }) => {
@@ -163,7 +167,7 @@ export function apply(ctx) {
       try {
         store.handleDisposed(session)
       } catch (error) {
-        logger.warn(`task-board: disposal handling failed (${error?.code ?? 'unknown'})`)
+        logger.warn(`task-dashboard: disposal handling failed (${error?.code ?? 'unknown'})`)
       }
       if (store.needsFinalSummary(sessionId)) {
         scheduler.request(sessionId, { manual: true })
@@ -187,13 +191,13 @@ export function apply(ctx) {
           signal: restoreController.signal,
         })
       } catch (error) {
-        logger.warn(`task-board: restore failed (${error?.code ?? 'unknown'})`)
+        logger.warn(`task-dashboard: restore failed (${error?.code ?? 'unknown'})`)
       }
       if (disposed) return
       try {
         await watch.init()
       } catch (error) {
-        logger.warn(`task-board: watch init failed (${error?.code ?? 'unknown'})`)
+        logger.warn(`task-dashboard: watch init failed (${error?.code ?? 'unknown'})`)
       }
     })()
 
@@ -218,14 +222,14 @@ export function apply(ctx) {
       offUnarchiving?.()
       void persistence.dispose().catch(() => {})
     }
-  }, 'task-board: lifecycle')
+  }, 'task-dashboard: lifecycle')
 }
 
 function safeOn(ctx, event, listener, logger) {
   try {
     return ctx.on(event, listener)
   } catch (error) {
-    logger.warn(`task-board: ${event} listener unavailable (${error?.code ?? 'unknown'})`)
+    logger.warn(`task-dashboard: ${event} listener unavailable (${error?.code ?? 'unknown'})`)
     return undefined
   }
 }

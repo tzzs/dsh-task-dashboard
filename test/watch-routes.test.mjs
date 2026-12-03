@@ -101,7 +101,7 @@ test('watch routes run the connection fence and refuse wrong methods', async () 
 test('refresh starts a background pass and answers 202', async () => {
   const { routes, calls } = setup()
   const res = new FakeResponse()
-  routes.watchRefresh(post('/task-board/watch/refresh', { repoId: 'tzzs/demo' }), res)
+  routes.watchRefresh(post('/task-dashboard/watch/refresh', { repoId: 'tzzs/demo' }), res)
   await flush()
   assert.equal(res.statusCode, 202)
   assert.deepEqual(res.json(), { ok: true, started: true, repoId: 'tzzs/demo' })
@@ -111,7 +111,7 @@ test('refresh starts a background pass and answers 202', async () => {
 test('repository actions validate input and map domain failures', async () => {
   const { routes, calls } = setup()
   const add = new FakeResponse()
-  routes.watchRepos(post('/task-board/watch/repos', {
+  routes.watchRepos(post('/task-dashboard/watch/repos', {
     action: 'add', repo: 'tzzs/demo', path: 'E:\\workspaces\\demo', autoClaim: true,
   }), add)
   await flush()
@@ -122,24 +122,24 @@ test('repository actions validate input and map domain failures', async () => {
   })
 
   const invalid = new FakeResponse()
-  routes.watchRepos(post('/task-board/watch/repos', { action: 'add', repo: 'bad' }), invalid)
+  routes.watchRepos(post('/task-dashboard/watch/repos', { action: 'add', repo: 'bad' }), invalid)
   await flush()
   assert.equal(invalid.statusCode, 400)
   assert.equal(invalid.json().error.code, 'invalid-repo')
 
   const remove = new FakeResponse()
-  routes.watchRepos(post('/task-board/watch/repos', { action: 'remove', repoId: 'missing/repo' }), remove)
+  routes.watchRepos(post('/task-dashboard/watch/repos', { action: 'remove', repoId: 'missing/repo' }), remove)
   await flush()
   assert.equal(remove.statusCode, 404)
 
   const update = new FakeResponse()
-  routes.watchRepos(post('/task-board/watch/repos', { action: 'update', repoId: 'tzzs/demo', autoClaim: false }), update)
+  routes.watchRepos(post('/task-dashboard/watch/repos', { action: 'update', repoId: 'tzzs/demo', autoClaim: false }), update)
   await flush()
   assert.equal(update.statusCode, 200)
   assert.deepEqual(calls.at(-1), { kind: 'update', repoId: 'tzzs/demo', patch: { autoClaim: false } })
 
   const unknown = new FakeResponse()
-  routes.watchRepos(post('/task-board/watch/repos', { action: 'explode', repoId: 'tzzs/demo' }), unknown)
+  routes.watchRepos(post('/task-dashboard/watch/repos', { action: 'explode', repoId: 'tzzs/demo' }), unknown)
   await flush()
   assert.equal(unknown.statusCode, 400)
 })
@@ -147,7 +147,7 @@ test('repository actions validate input and map domain failures', async () => {
 test('start validates the target and maps claim failures', async () => {
   const { routes, calls } = setup()
   const ok = new FakeResponse()
-  routes.watchStart(post('/task-board/watch/start', { repoId: 'tzzs/demo', kind: 'pr', number: 12, mode: 'review' }), ok)
+  routes.watchStart(post('/task-dashboard/watch/start', { repoId: 'tzzs/demo', kind: 'pr', number: 12, mode: 'review' }), ok)
   await flush()
   assert.equal(ok.statusCode, 200)
   assert.deepEqual(ok.json(), { ok: true, sessionId: 'session-new', reused: false })
@@ -157,12 +157,12 @@ test('start validates the target and maps claim failures', async () => {
   })
 
   const missing = new FakeResponse()
-  routes.watchStart(post('/task-board/watch/start', { repoId: 'tzzs/demo', kind: 'issue', number: 404 }), missing)
+  routes.watchStart(post('/task-dashboard/watch/start', { repoId: 'tzzs/demo', kind: 'issue', number: 404 }), missing)
   await flush()
   assert.equal(missing.statusCode, 404)
 
   const path = new FakeResponse()
-  routes.watchStart(post('/task-board/watch/start', { repoId: 'tzzs/demo', kind: 'issue', number: 409 }), path)
+  routes.watchStart(post('/task-dashboard/watch/start', { repoId: 'tzzs/demo', kind: 'issue', number: 409 }), path)
   await flush()
   assert.equal(path.statusCode, 409)
   assert.equal(path.json().error.code, 'path-missing')
@@ -173,7 +173,7 @@ test('start validates the target and maps claim failures', async () => {
     { repoId: '', kind: 'issue', number: 1 },
   ]) {
     const res = new FakeResponse()
-    routes.watchStart(post('/task-board/watch/start', body), res)
+    routes.watchStart(post('/task-dashboard/watch/start', body), res)
     await flush()
     assert.equal(res.statusCode, 400)
   }
@@ -196,7 +196,7 @@ test('watch bodies keep the JSON media-type and size limits', async () => {
   assert.equal(tooLarge.statusCode, 413)
 
   const badJson = new FakeResponse()
-  routes.watchRepos(post('/task-board/watch/repos', '{'), badJson)
+  routes.watchRepos(post('/task-dashboard/watch/repos', '{'), badJson)
   await flush()
   assert.equal(badJson.statusCode, 400)
 })
@@ -220,7 +220,7 @@ test('routes without a watch service stay explicit instead of throwing', async (
 test('the verify route lists invalid watched items without removing them', async () => {
   const { routes, calls } = setup()
   const res = new FakeResponse()
-  routes.watchVerify(post('/task-board/watch/verify', {}), res)
+  routes.watchVerify(post('/task-dashboard/watch/verify', {}), res)
   await flush()
   assert.equal(res.statusCode, 200)
   assert.deepEqual(res.json(), {
@@ -243,17 +243,17 @@ test('settings return the configured and DSH-default project roots', async () =>
 test('settings save validates the root and can restore the default', async () => {
   const { routes, calls } = setup()
   const saved = new FakeResponse()
-  routes.watchSettings(post('/task-board/watch/settings', { projectRoot: 'E:\projects', create: true }), saved)
+  routes.watchSettings(post('/task-dashboard/watch/settings', { projectRoot: 'E:\projects', create: true }), saved)
   await flush()
   assert.equal(saved.statusCode, 200)
   assert.deepEqual(calls.at(-1), { kind: 'settings', input: { projectRoot: 'E:\projects', create: true } })
   const reset = new FakeResponse()
-  routes.watchSettings(post('/task-board/watch/settings', { projectRoot: null }), reset)
+  routes.watchSettings(post('/task-dashboard/watch/settings', { projectRoot: null }), reset)
   await flush()
   assert.equal(reset.statusCode, 200)
   assert.equal(reset.json().settings.projectRoot, null)
   const bad = new FakeResponse()
-  routes.watchSettings(post('/task-board/watch/settings', { projectRoot: 'bad' }), bad)
+  routes.watchSettings(post('/task-dashboard/watch/settings', { projectRoot: 'bad' }), bad)
   await flush()
   assert.equal(bad.statusCode, 400)
   assert.equal(bad.json().error.code, 'invalid-path')

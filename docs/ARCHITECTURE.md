@@ -1,6 +1,6 @@
 # Architecture
 
-Task Board is one DSH bundle with a host half (`index.js`, `lib/`) and a browser half (`client.js`). It reads session events, never writes them, and never changes DSH core.
+Task Dashboard is one DSH bundle with a host half (`index.js`, `lib/`) and a browser half (`client.js`). It reads session events, never writes them, and never changes DSH core.
 
 ```
 DSH session events
@@ -17,7 +17,7 @@ DSH session events
   LM summary service (lib/summary/service.js)
         |  ctx.llm.prepareCall, strict JSON
         v
-  Summary store (<DSH_HOME>/task-board/summaries.json)
+  Summary store (<DSH_HOME>/task-dashboard/summaries.json)
         |
         v
   HTTP + SSE (lib/http/routes.js, lib/http/sse.js)
@@ -32,7 +32,7 @@ gh CLI (issues, pull requests, checks, reviewers)
         |  per-repository cache, refresh, quota gate
         |  auto-claim through the Host Session API
         v
-  Watch store (<DSH_HOME>/task-board/watch.json)
+  Watch store (<DSH_HOME>/task-dashboard/watch.json)
         |
         v
   HTTP watch routes (lib/http/routes.js)
@@ -125,25 +125,25 @@ Failures keep the previous summary and set `summaryStatus` to `failed`. The clie
 
 ## Persistence
 
-Successful summaries are written to `<DSH_HOME>/task-board/summaries.json` with a temporary file and an atomic rename. The file holds only the current and previous summary per session, capped at 200 sessions. It never holds logs, prompts, tool output, or transcripts. A missing or corrupt file is an empty store. The plugin does not append session events, which keeps every session log read-only and avoids the non-ignorable-event failure mode.
+Successful summaries are written to `<DSH_HOME>/task-dashboard/summaries.json` with a temporary file and an atomic rename. The file holds only the current and previous summary per session, capped at 200 sessions. It never holds logs, prompts, tool output, or transcripts. A missing or corrupt file is an empty store. The plugin does not append session events, which keeps every session log read-only and avoids the non-ignorable-event failure mode.
 
 ## HTTP and SSE
 
 Every route calls `connection.requestRejection`. The Connection service is a required dependency; a missing service fails closed with 503. Methods, content types, and body size are checked. Replies never contain internal error detail.
 
-- `GET /task-board/state`: version, generation time, tasks.
-- `GET /task-board/events`: SSE snapshot plus `upsert`, `patch`, `summary`, and `remove` frames.
-- `POST /task-board/summary`: manual summary request for one session, deduplicated by the scheduler.
-- `GET /task-board/watch`: the watch read model: platform, viewer, GitHub status, repositories, issues, pull requests, failures, and claims.
-- `POST /task-board/watch/refresh`: starts a refresh for one repository or for all of them, and answers 202.
-- `POST /task-board/watch/repos`: add, remove, or update one watched repository.
-- `POST /task-board/watch/start`: start one DSH session for an issue or a pull request.
+- `GET /task-dashboard/state`: version, generation time, tasks.
+- `GET /task-dashboard/events`: SSE snapshot plus `upsert`, `patch`, `summary`, and `remove` frames.
+- `POST /task-dashboard/summary`: manual summary request for one session, deduplicated by the scheduler.
+- `GET /task-dashboard/watch`: the watch read model: platform, viewer, GitHub status, repositories, issues, pull requests, failures, and claims.
+- `POST /task-dashboard/watch/refresh`: starts a refresh for one repository or for all of them, and answers 202.
+- `POST /task-dashboard/watch/repos`: add, remove, or update one watched repository.
+- `POST /task-dashboard/watch/start`: start one DSH session for an issue or a pull request.
 
 SSE uses a 20 second heartbeat, caps concurrent clients at 20, and closes cleanly on plugin unload.
 
 ## Client
 
-The browser half registers `main` with key `task-board` and `sidebar.panellist` with id `task-board` and order 30. It uses the DSH slot, locale, and workspace navigation services. The board has five columns, per-column counts, search across title, path, session id, summary, todo content, and tool and job labels, a live connection indicator, and empty and offline states. A ready summary offers manual regeneration. A card can expand job and todo details even before its first summary exists.
+The browser half registers `main` with key `task-dashboard` and `sidebar.panellist` with id `task-dashboard` and order 30. It uses the DSH slot, locale, and workspace navigation services. The board has five columns, per-column counts, search across title, path, session id, summary, todo content, and tool and job labels, a live connection indicator, and empty and offline states. A ready summary offers manual regeneration. A card can expand job and todo details even before its first summary exists.
 
 The board can group the same filtered rows by repository, source, or status. Status and source groups stay in a fixed order; repository groups appear only when they contain a row, with unmapped sessions in a final `unassigned` group. Group headers are buttons with `aria-expanded` and a count. The grouping mode and the collapsed keys are stored in `localStorage`, so a reload restores the layout; `none` keeps the original five columns.
 
