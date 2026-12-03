@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here. Release Please updates this file.
 
+## [0.4.0](https://github.com/tzzs/dsh-task-board/compare/v0.3.0...v0.4.0) (2026-12-03)
+
+
+### Features
+
+* **board:** dock settings, group tasks, and title sessions from messages ([#20](https://github.com/tzzs/dsh-task-board/issues/20)) ([a44a16b](https://github.com/tzzs/dsh-task-board/commit/a44a16b146b92c82dba1016ba2adfca8ea413529))
+
+
+### Bug Fixes
+
+* **ci:** publish to npm with trusted publishing instead of a token ([#24](https://github.com/tzzs/dsh-task-board/issues/24)) ([0f25ae6](https://github.com/tzzs/dsh-task-board/commit/0f25ae6fd80bbcecf88d4912ae6cb71c614389a2))
+* **client:** clamp the project picker popover to the viewport ([#23](https://github.com/tzzs/dsh-task-board/issues/23)) ([d0d9526](https://github.com/tzzs/dsh-task-board/commit/d0d9526086d1ca17613d4069fa75763e9dba778c))
+* **client:** harmonise the project picker with the app bar ([#22](https://github.com/tzzs/dsh-task-board/issues/22)) ([d848033](https://github.com/tzzs/dsh-task-board/commit/d848033890d85640779a0d4dfebbe1f5063f6f94))
+
 ## [0.3.0](https://github.com/tzzs/dsh-task-board/compare/v0.2.3...v0.3.0) (2026-11-30)
 
 
