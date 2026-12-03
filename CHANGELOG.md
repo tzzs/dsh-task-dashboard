@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. Release Please updates this file.
 
+## [1.0.0](https://github.com/tzzs/dsh-task-board/compare/v0.4.0...v1.0.0) (2026-12-03)
+
+
+### ⚠ BREAKING CHANGES
+
+* the Host row id and every HTTP route changed, so an installed profile must swap the `task-board` entry for `task-dashboard`. The data directory is migrated automatically on first start.
+
+### Code Refactoring
+
+* rename Task Board to Task Dashboard ([#25](https://github.com/tzzs/dsh-task-board/issues/25)) ([d519f48](https://github.com/tzzs/dsh-task-board/commit/d519f484497d975548016f519311183b32190567))
+
 ## [0.4.0](https://github.com/tzzs/dsh-task-dashboard/compare/v0.3.0...v0.4.0) (2026-12-03)
 
 
