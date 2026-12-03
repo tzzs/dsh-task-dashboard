@@ -1,3 +1,3 @@
 - insert:
-    - id: task-board
-      name: '@tanzz/dsh-task-board'
+    - id: task-dashboard
+      name: '@tanzz/dsh-task-dashboard'

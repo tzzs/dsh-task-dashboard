@@ -98,7 +98,7 @@ test('an ignorable plugin summary record is folded without scheduling a task eve
   store.ingestSession(session)
   const deltas = collect(store)
   const record = {
-    type: 'plugin:task-board/summary',
+    type: 'plugin:task-dashboard/summary',
     seq: 9,
     time: 2_000,
     ignorable: true,
@@ -272,7 +272,7 @@ test('a summary record runs through the sequence guard and cannot regress a newe
   ])
   store.ingestSession(session)
   const record = {
-    type: 'plugin:task-board/summary', seq: 9, time: 9_000, ignorable: true,
+    type: 'plugin:task-dashboard/summary', seq: 9, time: 9_000, ignorable: true,
     data: { version: 1, current: summary('from-record'), previous: null },
   }
   store.handleEvent(session, record)

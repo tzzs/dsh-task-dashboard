@@ -1,7 +1,7 @@
 {
-  "name": "@tanzz/dsh-task-board",
+  "name": "@tanzz/dsh-task-dashboard",
   "version": "0.4.0",
-  "description": "Multi-session Task Board for DeepSeek Harness with LM semantic summaries",
+  "description": "Multi-session Task Dashboard for DeepSeek Harness with LM semantic summaries",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -40,19 +40,19 @@
     "deepseek-harness",
     "dsh",
     "plugin",
-    "task-board",
+    "task-dashboard",
     "kanban",
     "lm-summary"
   ],
   "license": "MIT",
   "author": "tzzs",
-  "homepage": "https://github.com/tzzs/dsh-task-board#readme",
+  "homepage": "https://github.com/tzzs/dsh-task-dashboard#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/tzzs/dsh-task-board.git"
+    "url": "git+https://github.com/tzzs/dsh-task-dashboard.git"
   },
   "bugs": {
-    "url": "https://github.com/tzzs/dsh-task-board/issues"
+    "url": "https://github.com/tzzs/dsh-task-dashboard/issues"
   },
   "publishConfig": {
     "access": "public",

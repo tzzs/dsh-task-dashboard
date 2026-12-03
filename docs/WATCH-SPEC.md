@@ -1,6 +1,6 @@
 # Task Watch Spec
 
-Task Watch is the second module of the Task Board bundle. Task Board answers
+Task Watch is the second module of the Task Dashboard bundle. Task Dashboard answers
 "what is every DSH session doing right now"; Task Watch answers "what is GitHub
 asking for, and which of those asks already became DSH work".
 
@@ -10,7 +10,7 @@ The page has one top-level switch with two modules.
 
 | Module | Content |
 | --- | --- |
-| Task Board | The existing five-column board plus a board/list view switch. |
+| Task Dashboard | The existing five-column board plus a board/list view switch. |
 | Task Watch | Three pure lists: Issues, PRs, Projects. No board columns. |
 
 The top bar carries the module switch on the left. On the right it carries the
@@ -128,7 +128,7 @@ One issue or pull request can show three states at once.
 | PR | gh PR state and rollup | none, open, merged, closed, draft |
 | Task | The DSH session reducer | running, attention, background, continuable, ended |
 
-The task layer is the same reducer the Task Board uses, so a session that needs
+The task layer is the same reducer the Task Dashboard uses, so a session that needs
 attention is red in the watch list too. The link between a GitHub item and a
 session is the claim record.
 
@@ -146,7 +146,7 @@ session is the claim record.
   points are read before a refresh cycle. A low budget waits for the reset
   instead of burning the account into a secondary limit.
 - The watched repository list, the seen-issue watermark, and the claim audit
-  live in `<DSH_HOME>/task-board/watch.json`.
+  live in `<DSH_HOME>/task-dashboard/watch.json`.
 - Tests use temporary store files. The store refuses the default DSH home when
   it detects the Node test runner and no isolated `DSH_HOME`, so a test cannot
   write the real configuration.
@@ -190,7 +190,7 @@ Before a claim starts a session, Task Watch prepares a deterministic checkout.
   The plugin never runs its own agent loop.
 - The session prompt names the issue, the repository, the checkout, and the
   URL, and it forbids merging. The plugin itself never merges anything.
-- Every successful claim is audited in `<DSH_HOME>/task-board/watch.json` and
+- Every successful claim is audited in `<DSH_HOME>/task-dashboard/watch.json` and
   listed in the Projects tab: which repository and issue, which trigger, and
   which session.
 - A failed claim retries after a backoff. A live task is reused instead of

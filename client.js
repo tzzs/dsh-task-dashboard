@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: '@tanzz/dsh-task-board',
+  id: '@tanzz/dsh-task-dashboard',
   factory(require) {
     const React = require('react');
     const { useCallback, useEffect, useMemo, useRef, useState } = React;
@@ -8,17 +8,17 @@ window.__ModuleLoader__.load({
       (child) => child !== null && child !== undefined && child !== false && child !== true,
     ));
 
-    const PACKAGE_ID = '@tanzz/dsh-task-board';
-    const NS = 'task-board';
-    const STATE_ROUTE = '/task-board/state';
-    const EVENTS_ROUTE = '/task-board/events';
-    const SUMMARY_ROUTE = '/task-board/summary';
-    const WATCH_ROUTE = '/task-board/watch';
-    const WATCH_REFRESH_ROUTE = '/task-board/watch/refresh';
-    const WATCH_REPOS_ROUTE = '/task-board/watch/repos';
-    const WATCH_START_ROUTE = '/task-board/watch/start';
-    const WATCH_VERIFY_ROUTE = '/task-board/watch/verify';
-    const WATCH_SETTINGS_ROUTE = '/task-board/watch/settings';
+    const PACKAGE_ID = '@tanzz/dsh-task-dashboard';
+    const NS = 'task-dashboard';
+    const STATE_ROUTE = '/task-dashboard/state';
+    const EVENTS_ROUTE = '/task-dashboard/events';
+    const SUMMARY_ROUTE = '/task-dashboard/summary';
+    const WATCH_ROUTE = '/task-dashboard/watch';
+    const WATCH_REFRESH_ROUTE = '/task-dashboard/watch/refresh';
+    const WATCH_REPOS_ROUTE = '/task-dashboard/watch/repos';
+    const WATCH_START_ROUTE = '/task-dashboard/watch/start';
+    const WATCH_VERIFY_ROUTE = '/task-dashboard/watch/verify';
+    const WATCH_SETTINGS_ROUTE = '/task-dashboard/watch/settings';
     const REQUEST_TIMEOUT_MS = 10000;
     const WATCH_POLL_MS = 15000;
     const WATCH_REFRESH_POLL_MS = 1200;
@@ -31,8 +31,8 @@ window.__ModuleLoader__.load({
       ended: 'muted',
     };
     const GROUP_MODES = ['none', 'repo', 'source', 'state'];
-    const GROUP_BY_STORAGE = 'dsh-task-board:board-group-by';
-    const GROUP_COLLAPSED_STORAGE = 'dsh-task-board:board-group-collapsed';
+    const GROUP_BY_STORAGE = 'dsh-task-dashboard:board-group-by';
+    const GROUP_COLLAPSED_STORAGE = 'dsh-task-dashboard:board-group-collapsed';
     const SETTINGS_ERROR_KEYS = {
       'path-missing': 'settings.pathMissing',
       'invalid-path': 'settings.invalidPath',
@@ -439,10 +439,10 @@ window.__ModuleLoader__.load({
     };
 
     const en = {
-      'meta.title': 'Task Board',
+      'meta.title': 'Task Dashboard',
       'meta.description': 'Progress, background jobs, and semantic summaries across DSH sessions in five columns.',
       'panel.label': 'Tasks',
-      'panel.title': 'Task Board',
+      'panel.title': 'Task Dashboard',
       'panel.intro': 'Progress, background jobs, and semantic summaries across sessions.',
       'panel.subtitle': '{count} sessions · {attention} flagged',
       'action.refresh': 'Refresh',
@@ -566,7 +566,7 @@ window.__ModuleLoader__.load({
       'note.copyFailed': 'Copy failed',
       'note.openFailed': 'Could not open that session',
       'note.summaryFailed': 'Summary request failed',
-      'note.offline': 'Cannot reach the Task Board service.',
+      'note.offline': 'Cannot reach the Task Dashboard service.',
       'note.loading': 'Loading tasks…',
       'note.retryHint': 'Check that the plugin is enabled, then retry.',
       'note.connectionLost': 'Live connection lost; reconnecting.',
@@ -1811,7 +1811,7 @@ window.__ModuleLoader__.load({
       return el('svg', common, ring);
     }
 
-    function TaskBoardIcon({ size = 18, active }) {
+    function TaskDashboardIcon({ size = 18, active }) {
       return el('svg', {
         width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
         stroke: 'currentColor', strokeWidth: active === true ? 2 : 1.7,
@@ -2766,7 +2766,7 @@ window.__ModuleLoader__.load({
             formatAge(row.task.lastActiveAt, Date.now(), t)))));
     }
 
-    function TaskBoardPage(props) {
+    function TaskDashboardPage(props) {
       const { t, openSession } = props;
       const api = useMemo(() => createClientApi(), []);
       const [tasks, setTasks] = useState([]);
@@ -3996,7 +3996,7 @@ a.tb-rowTitle:hover{text-decoration:underline;text-underline-offset:2px}
       if (seat !== undefined && seat !== null && typeof seat.insert === 'function') return seat.insert(CSS);
       const tag = document.createElement('style');
       tag.dataset.plugin = PACKAGE_ID;
-      tag.dataset.pluginCss = PACKAGE_ID + '/task-board.css';
+      tag.dataset.pluginCss = PACKAGE_ID + '/task-dashboard.css';
       tag.textContent = CSS;
       document.head.appendChild(tag);
       return () => { tag.remove(); };
@@ -4006,23 +4006,23 @@ a.tb-rowTitle:hover{text-decoration:underline;text-underline-offset:2px}
       inject: ['slots', 'locale', 'uiWorkspace'],
       apply(ctx) {
         const t = ctx.locale.bind(NS);
-        ctx.effect(() => insertStyles(ctx), 'task-board: stylesheet');
-        ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'task-board: dictionaries');
+        ctx.effect(() => insertStyles(ctx), 'task-dashboard: stylesheet');
+        ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'task-dashboard: dictionaries');
         ctx.slots.inject('main', () => ctx.slots.register({
           name: 'main',
-          key: 'task-board',
+          key: 'task-dashboard',
           locale: NS,
           inject: () => ({
             openSession: (sessionId) => { ctx.uiWorkspace.openSession(sessionId); },
           }),
-        }, TaskBoardPage));
+        }, TaskDashboardPage));
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist',
-          id: 'task-board',
+          id: 'task-dashboard',
           order: 30,
           locale: NS,
           label: () => t('panel.label'),
-        }, TaskBoardIcon));
+        }, TaskDashboardIcon));
       },
     };
 

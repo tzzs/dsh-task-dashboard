@@ -142,7 +142,7 @@ test('an oversized streamed body is rejected', async () => {
 test('the event route opens with a snapshot and broadcasts task deltas', async () => {
   const { routes, store, session } = setup()
   const res = new FakeResponse()
-  const req = fakeRequest({ method: 'GET', url: '/task-board/events' })
+  const req = fakeRequest({ method: 'GET', url: '/task-dashboard/events' })
   routes.events(req, res)
   assert.equal(res.statusCode, 200)
   assert.equal(res.headers['content-type'], 'text/event-stream; charset=utf-8')

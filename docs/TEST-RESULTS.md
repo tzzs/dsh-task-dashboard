@@ -5,7 +5,7 @@
 Node `v24.19.0`, npm `11.17.0`.
 
 ```powershell
-cd E:\workspaces\dsh-task-board-tb-ui
+cd E:\workspaces\dsh-task-dashboard-tb-ui
 npm run typecheck
 npm test
 npm run test:client
@@ -29,7 +29,7 @@ Kernel `6.18.33.2-microsoft-standard-WSL2`, Node `v22.23.5`.
 
 ```bash
 export PATH="$HOME/.local/node/bin:$PATH"
-cd /mnt/e/workspaces/dsh-task-board-tb-ui
+cd /mnt/e/workspaces/dsh-task-dashboard-tb-ui
 npm test
 ```
 

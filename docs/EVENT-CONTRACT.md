@@ -1,6 +1,6 @@
 # Event and Wire Contract
 
-This document is the contract between the DSH session log, the Task Board host, and the browser client. It describes what the plugin reads, what it derives, and what it sends.
+This document is the contract between the DSH session log, the Task Dashboard host, and the browser client. It describes what the plugin reads, what it derives, and what it sends.
 
 ## 1. Session events consumed
 
@@ -143,7 +143,7 @@ The model must return strict JSON with exactly `headline`, `progress`, `currentA
 
 Every route calls `connection.requestRejection` before doing work. Connection is a required service; if it is missing, the route returns 503. Methods and content types are checked, and replies never include internal error detail.
 
-### GET `/task-board/state`
+### GET `/task-dashboard/state`
 
 ```json
 {
@@ -154,7 +154,7 @@ Every route calls `connection.requestRejection` before doing work. Connection is
 }
 ```
 
-### POST `/task-board/summary`
+### POST `/task-dashboard/summary`
 
 Request:
 
@@ -174,7 +174,7 @@ The scheduler deduplicates a second request for the same session. A running or q
 
 Errors use `{ "ok": false, "error": { "code": "..." } }` with codes `bad-request`, `unsupported-media-type`, `payload-too-large`, `not-found`, `too-many-streams`, or `internal-error`.
 
-### GET `/task-board/events`
+### GET `/task-dashboard/events`
 
 `text/event-stream`. On connect the server sends a `snapshot` frame. It then broadcasts:
 
@@ -190,7 +190,7 @@ A heartbeat comment `: ping` is written every 20 seconds. Concurrent clients are
 
 ## 7. Persistence file
 
-`<DSH_HOME>/task-board/summaries.json`:
+`<DSH_HOME>/task-dashboard/summaries.json`:
 
 ```json
 {

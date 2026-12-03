@@ -106,7 +106,7 @@ test('a directory that refuses a real write probe is not writable', () => {
 })
 
 test('the default write probe is wired into validation', () => {
-  const missing = join(tmpdir(), `dsh-task-board-probe-${process.pid}-${Date.now()}`)
+  const missing = join(tmpdir(), `dsh-task-dashboard-probe-${process.pid}-${Date.now()}`)
   const result = validateProjectRoot(missing, {
     platform: process.platform === 'win32' ? 'win32' : 'linux',
     stat: () => dir,
@@ -118,9 +118,9 @@ test('the default write probe is wired into validation', () => {
 
 test('the default write probe leaves no file behind', () => {
   const location = tmpdir()
-  const before = readdirSync(location).filter((name) => name.startsWith('.dsh-task-board-write-probe-'))
+  const before = readdirSync(location).filter((name) => name.startsWith('.dsh-task-dashboard-write-probe-'))
   probeProjectRootWrite(location)
-  const after = readdirSync(location).filter((name) => name.startsWith('.dsh-task-board-write-probe-'))
+  const after = readdirSync(location).filter((name) => name.startsWith('.dsh-task-dashboard-write-probe-'))
   assert.deepEqual(after, before)
 })
 

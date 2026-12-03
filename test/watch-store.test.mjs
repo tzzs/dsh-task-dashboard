@@ -21,14 +21,14 @@ function claim(overrides = {}) {
 
 test('the watch file sits beside the summary store and honors DSH_HOME', () => {
   const path = defaultWatchPath({ DSH_HOME: 'D:\\dsh-home' })
-  assert.match(path, /task-board[\\/]watch\.json$/)
+  assert.match(path, /task-dashboard[\\/]watch\.json$/)
   assert.match(path, /dsh-home/i)
 })
 
 test('repositories persist across store instances with normalization', async () => {
   const { dir, cleanup } = await tempDir()
   try {
-    const filePath = join(dir, 'task-board', 'watch.json')
+    const filePath = join(dir, 'task-dashboard', 'watch.json')
     const store = createWatchStore({ filePath, now: () => 10_000 })
     await store.init()
     const added = await store.addRepo({ repo: 'TZZS/Demo', path: 'E:\\workspaces\\demo', autoClaim: true })
@@ -198,7 +198,7 @@ test('a temp store leaves the DSH_HOME watch file byte-identical', async () => {
   const home = await tempDir()
   const work = await tempDir()
   try {
-    const realPath = join(home.dir, 'task-board', 'watch.json')
+    const realPath = join(home.dir, 'task-dashboard', 'watch.json')
     await mkdir(dirname(realPath), { recursive: true })
     await writeFile(realPath, '{"version":1,"repos":[],"claims":[]}', 'utf8')
     const before = await readFile(realPath, 'utf8')

@@ -380,8 +380,8 @@ test('the watch API hits the five exact routes with JSON bodies', async () => {
 })
 
 test('the page shell renders the module switch, project picker, and board tools', () => {
-  const { TaskBoardPage } = api
-  const tree = TaskBoardPage({ t, openSession: () => {} })
+  const { TaskDashboardPage } = api
+  const tree = TaskDashboardPage({ t, openSession: () => {} })
   const text = strings(tree).join(' | ')
   assert.match(text, /任务看板/)
   assert.match(text, /任务监听/)
