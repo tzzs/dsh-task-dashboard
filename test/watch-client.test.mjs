@@ -8,10 +8,10 @@ const {
   filterWatchIssues, filterWatchPrs, matchesIssueQuery, matchesPrQuery, ISSUE_FILTER_DEFAULTS,
   PR_FILTER_DEFAULTS, latestClaims, claimForTarget, claimForSession, issueChain, prChain,
   taskStateValue, projectRunningCount, projectRows, visibleBoardTasks, boardSource,
-  boardRows, visibleRepos, repoMatchesSearch, selectionLabel, toggleRepoSelection,
+  boardRows, visibleRepos, repoMatchesSearch, selectionLabel, toggleRepoSelection, pickerSelection,
   createClientApi, IssueRow, PrRow, ProjectRow, BoardList, Reviewers, ChecksChip,
   MergeChip, TaskStateChip, failureCategory, failureDetail, FailureBanner, InvalidReposPanel,
-  WatchSettingsPanel, startErrorMessageKey, WATCH_ROUTE, WATCH_REFRESH_ROUTE, WATCH_REPOS_ROUTE, WATCH_START_ROUTE,
+  WatchSettingsPanel, startErrorMessageKey, CSS, WATCH_ROUTE, WATCH_REFRESH_ROUTE, WATCH_REPOS_ROUTE, WATCH_START_ROUTE,
   WATCH_VERIFY_ROUTE, WATCH_SETTINGS_ROUTE, settingsErrorKey, createSettingsDraft, settingsReducer,
   settingsFlags, readStoredGroupBy, persistGroupBy,
   readCollapsedGroups, persistCollapsedGroups, groupCollapseKey, toggleCollapsedGroup,
@@ -190,6 +190,19 @@ test('the board joins GitHub links and project paths, with a path boundary', () 
   assert.equal(selectionLabel(new Set(), repos, t), '0 个项目')
   assert.deepEqual([...toggleRepoSelection(null, repos, 'tzzs/demo')], ['tzzs/other'])
   assert.deepEqual([...toggleRepoSelection(new Set(['tzzs/demo']), repos, 'tzzs/other')].sort(), ['tzzs/demo', 'tzzs/other'])
+
+  const allPicked = pickerSelection(null, repos)
+  assert.equal(allPicked.all, true)
+  assert.equal(allPicked.partial, false)
+  assert.equal(allPicked.selectedCount, 2)
+  const somePicked = pickerSelection(new Set(['tzzs/demo']), repos)
+  assert.equal(somePicked.all, false)
+  assert.equal(somePicked.partial, true)
+  assert.equal(somePicked.selectedCount, 1)
+  const nonePicked = pickerSelection(new Set(), repos)
+  assert.equal(nonePicked.all, false)
+  assert.equal(nonePicked.partial, false)
+  assert.equal(nonePicked.selectedCount, 0)
 
   const rows = boardRows([linked, other], claims, null, repos, '')
   assert.equal(rows.length, 2)
@@ -402,10 +415,18 @@ test('the page shell renders the module switch, project picker, and board tools'
   assert.equal(gear.props['aria-haspopup'], 'dialog')
 })
 
+test('the project picker has one selection checkbox and a flat, business-accented list', () => {
+  assert.equal(CSS.includes('tb-pickerIcon'), false)
+  assert.match(CSS, /\.tb-check\[data-checked=true\],\.tb-check\[data-indeterminate=true\]\{border-color:var\(--dsw-alias-state-business-primary\);background:var\(--dsw-alias-state-business-primary\)\}/)
+  assert.match(CSS, /\.tb-checkDash\{/)
+  assert.match(CSS, /\.tb-popoverSearch:focus-within\{/)
+  assert.match(CSS, /\.tb-pickerPop \.tb-popoverFoot\{background:transparent\}/)
+})
+
 test('every new watch string exists in both dictionaries', () => {
   const required = [
-    'module.watch', 'project.all', 'project.add', 'watch.tab.issues', 'watch.tab.prs',
-    'watch.tab.projects', 'watch.filters', 'watch.query.placeholder', 'watch.failed',
+    'module.watch', 'project.all', 'project.add', 'project.selectedOf', 'project.noMatch',
+    'watch.tab.issues', 'watch.tab.prs', 'watch.tab.projects', 'watch.filters', 'watch.query.placeholder', 'watch.failed',
     'watch.empty.issues', 'watch.empty.prs', 'watch.empty.projects', 'watch.column.id',
     'watch.column.reviewers', 'watch.column.checks', 'watch.column.merge', 'watch.column.project',
     'watch.issue.open', 'watch.issue.closed', 'watch.pr.none', 'watch.pr.merged',
