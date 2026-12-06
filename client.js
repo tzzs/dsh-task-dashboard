@@ -205,8 +205,10 @@ window.__ModuleLoader__.load({
       'view.modeAria': '视图切换',
       'project.all': '全部项目',
       'project.selectedCount': '{count} 个项目',
+      'project.selectedOf': '已选 {selected}/{total}',
       'project.search': '搜索项目…',
       'project.empty': '还没有监听项目',
+      'project.noMatch': '没有匹配的项目',
       'project.add': '监听仓库',
       'project.addTitle': '添加监听仓库',
       'project.repo': '仓库',
@@ -603,8 +605,10 @@ window.__ModuleLoader__.load({
       'view.modeAria': 'View switch',
       'project.all': 'All projects',
       'project.selectedCount': '{count} projects',
+      'project.selectedOf': '{selected} of {total} selected',
       'project.search': 'Search projects…',
       'project.empty': 'No watched projects yet',
+      'project.noMatch': 'No matching projects',
       'project.add': 'Watch repository',
       'project.addTitle': 'Add watched repository',
       'project.repo': 'Repository',
@@ -1543,6 +1547,14 @@ window.__ModuleLoader__.load({
       return next;
     }
 
+    function pickerSelection(selectedIds, repos) {
+      const list = Array.isArray(repos) ? repos : [];
+      const open = selectedIds === null || selectedIds === undefined;
+      const selectedCount = open ? list.length : selectedIds.size;
+      const all = open || (list.length > 0 && selectedCount === list.length);
+      return { all, partial: selectedCount > 0 && !all, selectedCount };
+    }
+
     const PICKER_POPOVER_WIDTH = 380;
     const PICKER_POPOVER_GUTTER = 16;
 
@@ -2439,9 +2451,7 @@ window.__ModuleLoader__.load({
       const [popoverShift, setPopoverShift] = useState(0);
       const triggerRef = useRef(null);
       const list = (Array.isArray(repos) ? repos : []).filter((repo) => repoMatchesSearch(repo, search));
-      const all = selectedIds === null || selectedIds === undefined
-        || (repos.length > 0 && selectedIds.size === repos.length);
-      const selectedCount = selectedIds === null || selectedIds === undefined ? repos.length : selectedIds.size;
+      const { all, partial, selectedCount } = pickerSelection(selectedIds, repos);
 
       const placePopover = useCallback(() => {
         const trigger = triggerRef.current;
@@ -2465,11 +2475,34 @@ window.__ModuleLoader__.load({
         };
       }, [open, placePopover]);
 
+      useEffect(() => {
+        if (!open || typeof document === 'undefined') return undefined;
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') return;
+          event.preventDefault();
+          event.stopPropagation();
+          setOpen(false);
+          try {
+            triggerRef.current?.focus?.();
+          } catch {
+            // Focus is best effort; the trigger stays reachable by Tab.
+          }
+        };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+      }, [open]);
+
       const toggle = () => {
         if (!open) placePopover();
         setOpen(!open);
       };
 
+      const checkMark = (checked, indeterminate) => el('span', {
+        className: 'tb-check', 'data-checked': checked, 'data-indeterminate': indeterminate,
+        'aria-hidden': true,
+      },
+        checked ? el(Glyph, { name: 'check', size: 11 })
+          : indeterminate ? el('span', { className: 'tb-checkDash' }) : null);
       return el('div', { className: 'tb-picker' },
         el('button', {
           ref: triggerRef,
@@ -2490,24 +2523,23 @@ window.__ModuleLoader__.load({
                 el(Glyph, { name: 'search', size: 13 }),
                 el('input', {
                   type: 'search', value: search, placeholder: t('project.search'),
-                  'aria-label': t('project.search'),
+                  'aria-label': t('project.search'), autoFocus: true,
                   onChange: (event) => setSearch(event.target.value),
-                })),
-              el('button', {
-                type: 'button', className: 'tb-iconButton tb-popoverClose',
-                'aria-label': t('action.dismiss'), onClick: () => setOpen(false),
-              }, el(Glyph, { name: 'close', size: 12 }))),
-            el('button', {
-              type: 'button', className: 'tb-pickerRow tb-pickerAll', 'data-selected': all,
+                }))),
+            repos.length === 0 ? null : el('button', {
+              type: 'button', className: 'tb-pickerRow tb-pickerAll',
+              'data-selected': all, 'data-indeterminate': partial,
+              'aria-pressed': all,
               onClick: () => onToggleAll(),
             },
-              el('span', { className: 'tb-check', 'data-checked': all, 'aria-hidden': true },
-                all ? el(Glyph, { name: 'check', size: 11 }) : null),
+              checkMark(all, partial),
               el('span', { className: 'tb-pickerName' }, t('project.all')),
-              el('span', { className: 'tb-pickerMeta' }, t('connection.projects', { count: selectedCount }))),
+              el('span', { className: 'tb-pickerMeta' },
+                t('project.selectedOf', { selected: selectedCount, total: repos.length }))),
             el('div', { className: 'tb-pickerList', role: 'listbox', 'aria-multiselectable': 'true' },
               list.length === 0
-                ? el('p', { className: 'tb-pickerEmpty' }, t('project.empty'))
+                ? el('p', { className: 'tb-pickerEmpty' },
+                  t(repos.length === 0 ? 'project.empty' : 'project.noMatch'))
                 : list.map((repo) => {
                   const checked = selectedIds === null || selectedIds === undefined || selectedIds.has(repo.id);
                   const failed = repo.connection === 'error';
@@ -2517,9 +2549,7 @@ window.__ModuleLoader__.load({
                     'aria-selected': checked, 'data-selected': checked, 'data-error': failed,
                     onClick: () => onToggle(repo.id),
                   },
-                    el('span', { className: 'tb-check', 'data-checked': checked, 'aria-hidden': true },
-                      checked ? el(Glyph, { name: 'check', size: 11 }) : null),
-                    el('span', { className: 'tb-pickerIcon', 'aria-hidden': true }, el(Glyph, { name: 'repo', size: 14 })),
+                    checkMark(checked, false),
                     el('span', { className: 'tb-pickerText' },
                       el('span', { className: 'tb-pickerName', title: repo.id }, repo.name),
                       el('span', { className: 'tb-pickerPath', title: repo.path || '' },
@@ -2533,7 +2563,7 @@ window.__ModuleLoader__.load({
                 type: 'button', className: 'tb-button',
                 onClick: () => { setOpen(false); onVerify?.(); },
               }, el(Glyph, { name: 'warning', size: 12 }), t('watch.cleanup.action')),
-              el('button', { type: 'button', className: 'tb-button', onClick: onAdd },
+              el('button', { type: 'button', className: 'tb-button tb-buttonPrimary', onClick: onAdd },
                 el(Glyph, { name: 'plus', size: 12 }), t('project.add')))))
           : null);
     }
@@ -3802,28 +3832,34 @@ window.__ModuleLoader__.load({
 .tb-pickerPop{position:absolute;top:calc(100% + var(--tb-space-2));right:0;left:auto;width:min(380px,calc(100vw - 2 * var(--tb-space-4)));max-width:calc(100vw - 2 * var(--tb-space-4));max-height:min(70vh,520px)}
 .tb-popoverHead{display:flex;align-items:center;gap:var(--tb-space-2);padding:var(--tb-space-3) var(--tb-space-3) var(--tb-space-2)}
 .tb-popoverSearch{display:flex;align-items:center;flex:1;gap:var(--tb-space-1);min-width:0;height:30px;padding:0 var(--tb-space-2);border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-tertiary)}
+.tb-popoverSearch:focus-within{border-color:var(--dsw-alias-state-business-primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-state-business-primary) 16%,transparent)}
 .tb-popoverSearch input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}
+.tb-popoverSearch input::placeholder{color:var(--dsw-alias-label-tertiary)}
+.tb-popoverSearch input:focus-visible{outline:0}
 .tb-popoverClose{width:28px;height:28px;flex:0 0 auto}
 .tb-popoverFoot{display:flex;align-items:center;justify-content:flex-end;gap:var(--tb-space-2);padding:var(--tb-space-2) var(--tb-space-3);border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
+.tb-pickerPop .tb-popoverFoot{background:transparent}
 .tb-popoverFootSpread{justify-content:space-between}
 .tb-pickerList{display:flex;flex-direction:column;gap:2px;min-height:0;overflow-y:auto;padding:var(--tb-space-1) var(--tb-space-2) var(--tb-space-2)}
 .tb-pickerRow{display:flex;align-items:center;gap:var(--tb-space-2);width:100%;padding:var(--tb-space-2) var(--tb-space-3);border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;text-align:left;cursor:pointer}
 .tb-pickerRow:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .tb-pickerRow[data-selected=true]{background:var(--dsw-alias-bg-layer-2);box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l2)}
+.tb-pickerRow:focus-visible{outline-offset:-2px}
 .tb-pickerRow[data-error=true] .tb-pickerName{color:var(--dsw-alias-state-error-primary)}
 .tb-pickerAll{margin:0 var(--tb-space-2) var(--tb-space-1);padding:var(--tb-space-2) var(--tb-space-3);border:0;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1);box-shadow:inset 0 -1px 0 var(--dsw-alias-border-l1)}
 .tb-pickerAll:hover{background:var(--dsw-alias-interactive-bg-hover)}
-.tb-pickerAll[data-selected=true]{background:var(--dsw-alias-bg-layer-2);box-shadow:inset 0 -1px 0 var(--dsw-alias-border-l1),inset 0 0 0 1px var(--dsw-alias-border-l2)}
-.tb-check{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex:0 0 auto;border:1px solid var(--dsw-alias-border-l2);border-radius:4px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-state-success-primary)}
-.tb-check[data-checked=true]{border-color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 14%,transparent)}
-.tb-pickerIcon{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-tertiary)}
+.tb-pickerAll[data-selected=true]{background:transparent;box-shadow:inset 0 -1px 0 var(--dsw-alias-border-l1)}
+.tb-check{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex:0 0 auto;border:1px solid var(--dsw-alias-border-l2);border-radius:4px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-on-color)}
+.tb-pickerRow:hover .tb-check{border-color:color-mix(in srgb,var(--dsw-alias-state-business-primary) 55%,var(--dsw-alias-border-l2))}
+.tb-check[data-checked=true],.tb-check[data-indeterminate=true]{border-color:var(--dsw-alias-state-business-primary);background:var(--dsw-alias-state-business-primary)}
+.tb-checkDash{width:8px;height:2px;border-radius:1px;background:currentColor}
 .tb-pickerText{display:flex;flex-direction:column;min-width:0;flex:1;gap:1px}
 .tb-pickerName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .tb-pickerPath{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary);font-size:11px;direction:ltr;text-align:left}
-.tb-pickerMeta{margin-left:auto;color:var(--dsw-alias-label-tertiary);font-size:11px;white-space:nowrap}
+.tb-pickerMeta{margin-left:auto;color:var(--dsw-alias-label-tertiary);font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tb-pickerStatus{display:inline-flex;align-items:center;gap:var(--tb-space-1);flex:0 1 auto;min-width:0;max-width:45%;color:var(--dsw-alias-label-tertiary)}
 .tb-pickerError{max-width:140px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-state-error-primary);font-size:10px}
-.tb-pickerEmpty{padding:var(--tb-space-3);margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;text-align:center}
+.tb-pickerEmpty{padding:var(--tb-space-4) var(--tb-space-3);margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;text-align:center}
 .tb-boardPanel{display:flex;flex-direction:column;gap:var(--tb-space-3)}
 .tb-boardHead{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--tb-space-3);flex-wrap:wrap}
 .tb-boardHeading{display:flex;flex-direction:column;gap:var(--tb-space-1);min-width:180px}
