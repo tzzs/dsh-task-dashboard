@@ -12,7 +12,8 @@ const {
   createClientApi, IssueRow, PrRow, ProjectRow, BoardList, Reviewers, ChecksChip,
   MergeChip, TaskStateChip, failureCategory, failureDetail, FailureBanner, InvalidReposPanel,
   WatchSettingsPanel, startErrorMessageKey, WATCH_ROUTE, WATCH_REFRESH_ROUTE, WATCH_REPOS_ROUTE, WATCH_START_ROUTE,
-  WATCH_VERIFY_ROUTE, WATCH_SETTINGS_ROUTE, settingsErrorKey, readStoredGroupBy, persistGroupBy,
+  WATCH_VERIFY_ROUTE, WATCH_SETTINGS_ROUTE, settingsErrorKey, createSettingsDraft, settingsReducer,
+  settingsFlags, readStoredGroupBy, persistGroupBy,
   readCollapsedGroups, persistCollapsedGroups, groupCollapseKey, toggleCollapsedGroup,
   boardGroupId, groupBoardTasks, groupLabel, GROUP_MODES,
 } = api
@@ -227,6 +228,11 @@ function strings(node, result = []) {
   return result
 }
 
+function byClass(node, name) {
+  return walk(node).filter((entry) => typeof entry.props?.className === 'string'
+    && entry.props.className.split(' ').includes(name))
+}
+
 test('an issue row shows Issue, PR, and task state with an inline Start', () => {
   let started = 0
   const tree = IssueRow({
@@ -389,6 +395,11 @@ test('the page shell renders the module switch, project picker, and board tools'
   assert.match(text, /GitHub · 检查中/)
   assert.match(text, /看板/)
   assert.match(text, /列表/)
+
+  const page = walk(tree).find((node) => node.type === 'section' && node.props?.className === 'tb-page')
+  assert.equal(page.props['data-settings'], undefined, 'opening settings never reflows the page')
+  const gear = walk(tree).find((node) => node.type === 'button' && node.props['aria-label'] === '打开任务监听设置')
+  assert.equal(gear.props['aria-haspopup'], 'dialog')
 })
 
 test('every new watch string exists in both dictionaries', () => {
@@ -597,9 +608,10 @@ test('the invalid-items panel lists the reason and removes one item', () => {
   assert.match(strings(empty).join(' '), /没有发现无效的监听项/)
 })
 
-test('the settings panel shows the configured root, the DSH default, and the effective path', async () => {
+test('the settings dialog shows the effective path and reports a save in place', async () => {
   let saved = null
   let closed = 0
+  let stopped = 0
   const settings = {
     projectRoot: null,
     defaultProjectRoot: 'C:/Users/me/Documents/deepseek-harness/default-workspace',
@@ -610,55 +622,190 @@ test('the settings panel shows the configured root, the DSH default, and the eff
     onClose: () => { closed += 1; },
     onSave: async (payload) => { saved = payload; return { ok: true, settings }; },
   })
-  const panel = walk(tree).find((node) => node.type === 'form')
-  assert.equal(panel.props.role, 'dialog')
-  assert.equal(panel.props['aria-modal'], undefined, 'the panel leaves the board interactive')
-  assert.equal(panel.props.className, 'tb-settingsPanel')
+  const dialog = walk(tree).find((node) => node.type === 'form')
+  assert.equal(dialog.props.className, 'tb-settingsDialog')
+  assert.equal(dialog.props.role, 'dialog')
+  assert.equal(dialog.props['aria-modal'], 'true', 'the dialog is modal')
+  assert.equal(dialog.props['aria-labelledby'], 'tb-settings-title')
+  assert.equal(dialog.props['aria-describedby'], 'tb-settings-desc')
+  assert.equal(dialog.props['data-panel'], 'watch-settings')
+
+  const scrim = walk(tree).find((node) => node.props?.className === 'tb-scrim')
+  assert.ok(scrim, 'the dialog sits over a scrim')
+  assert.equal(scrim.props['aria-hidden'], true)
+
   const input = walk(tree).find((node) => node.type === 'input')
   assert.equal(input.props.value, '')
   assert.equal(input.props.placeholder, settings.defaultProjectRoot)
-  const effective = walk(tree).find((node) => node.type === 'dd' && node.props['data-settings-effective'] !== undefined)
-  assert.equal(effective.props['data-settings-effective'], settings.effectiveProjectRoot)
-  const text = strings(tree).join(' | ')
-  assert.match(text, /任务监听设置/)
-  assert.match(text, /DSH 默认工作区/)
-  assert.match(text, /default-workspace/)
-  assert.match(text, /恢复默认/)
-  assert.match(text, /关闭/)
+  assert.equal(input.props.autoComplete, 'off')
+  assert.equal(input.props.spellCheck, false)
+  assert.equal(input.props['aria-invalid'], undefined)
+  assert.equal(input.props['aria-describedby'], undefined)
 
-  panel.props.onSubmit({ preventDefault() {} })
+  const effective = walk(tree).find((node) => node.props?.['data-settings-effective'] !== undefined)
+  assert.equal(effective.type, 'code')
+  assert.equal(effective.props['data-settings-effective'], settings.effectiveProjectRoot)
+  assert.equal(strings(effective).join(''), settings.effectiveProjectRoot)
+
+  const text = strings(tree).join(' | ')
+  assert.match(text, /任务监听/)
+  assert.match(text, /任务监听设置/)
+  assert.match(text, /项目根目录/)
+  assert.match(text, /当前生效路径/)
+  assert.match(text, /使用默认路径/)
+  assert.match(text, /恢复默认/)
+  assert.match(text, /取消/)
+  assert.match(text, /保存/)
+
+  const saveButton = byClass(tree, 'tb-buttonPrimary').find((node) => node.type === 'button')
+  assert.equal(saveButton.props.disabled, true, 'save waits for a change')
+
+  dialog.props.onSubmit({ preventDefault() {} })
   await new Promise((resolve) => setImmediate(resolve))
   assert.deepEqual(JSON.parse(JSON.stringify(saved)), { projectRoot: null, create: false })
-  assert.equal(closed, 0, 'a successful save keeps the panel open so the effective path is visible')
+  assert.equal(closed, 0, 'a successful save keeps the dialog open so the effective path is visible')
 
   saved = null
-  const reset = walk(tree).find((node) => node.type === 'button' && strings(node.children).join('') === '恢复默认')
-  reset.props.onClick()
+  byClass(tree, 'tb-settingsReset')[0].props.onClick()
   await new Promise((resolve) => setImmediate(resolve))
   assert.deepEqual(JSON.parse(JSON.stringify(saved)), { projectRoot: null })
   assert.equal(closed, 0)
 
+  dialog.props.onKeyDown({ key: 'Escape', preventDefault() {}, stopPropagation() { stopped += 1; } })
+  assert.equal(stopped, 1, 'Escape does not reach the page shortcuts')
+  assert.equal(closed, 1)
+
   const close = walk(tree).find((node) => node.type === 'button' && node.props['aria-label'] === '关闭')
   close.props.onClick()
-  assert.equal(closed, 1)
+  assert.equal(closed, 2)
+
+  scrim.props.onClick()
+  assert.equal(closed, 3)
 })
 
-test('a configured project root starts the input at the configured value', () => {
+test('the dialog traps Tab inside its focusable controls', () => {
   const tree = WatchSettingsPanel({
     settings: {
-      projectRoot: 'E:\\workspaces\\task-roots',
+      projectRoot: null,
       defaultProjectRoot: 'C:/Users/me/Documents/deepseek-harness/default-workspace',
-      effectiveProjectRoot: 'E:\\workspaces\\task-roots',
+      effectiveProjectRoot: 'C:/Users/me/Documents/deepseek-harness/default-workspace',
     },
     t,
     onClose: () => {},
     onSave: async () => ({ ok: true }),
   })
-  const input = walk(tree).find((node) => node.type === 'input')
-  assert.equal(input.props.value, 'E:\\workspaces\\task-roots')
+  const dialog = walk(tree).find((node) => node.type === 'form')
+  const focused = []
+  const first = { focus: () => focused.push('first') }
+  const last = { focus: () => focused.push('last') }
+  const currentTarget = { querySelectorAll: () => [first, last] }
+  let prevented = 0
+  const tab = (overrides) => ({ key: 'Tab', currentTarget, preventDefault: () => { prevented += 1; }, ...overrides })
+
+  dialog.props.onKeyDown(tab({ target: first }))
+  assert.equal(prevented, 0, 'Tab from the first control keeps the browser order')
+
+  dialog.props.onKeyDown(tab({ target: last }))
+  assert.equal(prevented, 1)
+  assert.deepEqual(focused, ['first'])
+
+  dialog.props.onKeyDown(tab({ target: first, shiftKey: true }))
+  assert.equal(prevented, 2)
+  assert.deepEqual(focused, ['first', 'last'])
+
+  dialog.props.onKeyDown(tab({ target: last, shiftKey: true }))
+  assert.equal(prevented, 2, 'Shift+Tab in the middle keeps the browser order')
 })
 
-test('settings errors map every host code to a specific message', () => {
+test('a configured root offers a clear control and a path back to the default', () => {
+  const settings = {
+    projectRoot: 'E:\\workspaces\\task-roots',
+    defaultProjectRoot: 'C:/Users/me/Documents/deepseek-harness/default-workspace',
+    effectiveProjectRoot: 'E:\\workspaces\\task-roots',
+  }
+  const tree = WatchSettingsPanel({ settings, t, onClose: () => {}, onSave: async () => ({ ok: true }) })
+  const input = walk(tree).find((node) => node.type === 'input')
+  assert.equal(input.props.value, 'E:\\workspaces\\task-roots')
+  const clear = walk(tree).find((node) => node.type === 'button' && node.props['aria-label'] === '清除路径')
+  assert.ok(clear, 'a non-empty value gets a clear control')
+  const useDefault = byClass(tree, 'tb-linkButton')[0]
+  assert.equal(strings(useDefault).join(''), '使用默认路径')
+
+  const empty = WatchSettingsPanel({
+    settings: { ...settings, projectRoot: null },
+    t,
+    onClose: () => {},
+    onSave: async () => ({ ok: true }),
+  })
+  assert.equal(walk(empty).some((node) => node.props?.['aria-label'] === '清除路径'), false)
+  assert.equal(byClass(empty, 'tb-linkButton').length, 1)
+})
+
+test('a dialog without a DSH default explains the missing fallback', () => {
+  const tree = WatchSettingsPanel({
+    settings: { projectRoot: null, effectiveProjectRoot: null },
+    t,
+    onClose: () => {},
+    onSave: async () => ({ ok: true }),
+  })
+  const error = walk(tree).find((node) => node.props?.role === 'alert')
+  assert.equal(error.type, 'p')
+  assert.match(strings(error).join(''), /DSH 默认工作区不可用/)
+  assert.equal(byClass(tree, 'tb-linkButton').length, 0, 'no default means nothing to restore')
+  const effective = walk(tree).find((node) => node.props?.['data-settings-effective'] !== undefined)
+  assert.equal(effective.props['data-settings-effective'], '')
+  assert.equal(strings(effective).join(''), '—')
+})
+
+test('the settings draft reducer gates save on a change and reports the host error code', () => {
+  const plain = (value) => JSON.parse(JSON.stringify(value))
+  const start = createSettingsDraft({ projectRoot: null })
+  assert.deepEqual(plain(start), { value: '', savedValue: '', status: 'idle', errorCode: null })
+  assert.deepEqual(plain(settingsFlags(start)), { dirty: false, busy: false, canSave: false, canCreate: false })
+
+  const empty = createSettingsDraft(null)
+  assert.deepEqual(plain(empty), plain(start))
+
+  const dirty = settingsReducer(start, { type: 'edit', value: 'E:\\roots' })
+  assert.equal(dirty.value, 'E:\\roots')
+  assert.equal(dirty.savedValue, '')
+  assert.equal(settingsFlags(dirty).dirty, true)
+  assert.equal(settingsFlags(dirty).canSave, true)
+
+  const saving = settingsReducer(dirty, { type: 'save-start' })
+  assert.equal(saving.status, 'saving')
+  assert.deepEqual(plain(settingsFlags(saving)), { dirty: true, busy: true, canSave: false, canCreate: false })
+
+  const missing = settingsReducer(saving, { type: 'save-fail', code: 'path-missing' })
+  assert.equal(missing.status, 'error')
+  assert.equal(missing.errorCode, 'path-missing')
+  assert.equal(settingsFlags(missing).canCreate, true)
+  assert.equal(settingsFlags(missing).canSave, true)
+  assert.equal(settingsErrorKey(missing.errorCode), 'settings.pathMissing')
+  assert.equal(settingsFlags(settingsReducer(saving, { type: 'save-fail', code: 'not-writable' })).canCreate, false)
+
+  const saved = settingsReducer(missing, { type: 'save-ok', settings: { projectRoot: 'E:\\roots' } })
+  assert.deepEqual(plain(saved), { value: 'E:\\roots', savedValue: 'E:\\roots', status: 'saved', errorCode: null })
+  assert.equal(settingsFlags(saved).dirty, false)
+  assert.equal(settingsFlags(saved).canSave, false)
+
+  const editedAgain = settingsReducer(saved, { type: 'edit', value: 'E:\\other' })
+  assert.equal(editedAgain.status, 'idle')
+  assert.equal(editedAgain.errorCode, null)
+  assert.equal(settingsFlags(editedAgain).dirty, true)
+
+  const reset = settingsReducer(saved, { type: 'reset-start' })
+  assert.equal(reset.value, '')
+  assert.equal(reset.status, 'saving')
+  assert.equal(settingsFlags(reset).busy, true)
+
+  const cleared = settingsReducer(saved, { type: 'save-ok', settings: null })
+  assert.deepEqual(plain(cleared), { value: '', savedValue: '', status: 'saved', errorCode: null })
+
+  assert.equal(settingsReducer(saved, { type: 'unknown' }), saved)
+})
+
+test('the settings errors map every host code to a specific message', () => {
   const cases = {
     'path-missing': 'settings.pathMissing',
     'invalid-path': 'settings.invalidPath',
@@ -760,6 +907,7 @@ test('every project-root string exists in both dictionaries', () => {
   const keys = [
     'settings.title', 'settings.description', 'settings.projectRoot',
     'settings.defaultLabel', 'settings.effective', 'settings.hint',
+    'settings.clear', 'settings.useDefault',
     'settings.reset', 'settings.save', 'settings.cancel', 'settings.close', 'settings.create',
     'settings.pathMissing', 'settings.invalidPath', 'settings.notDirectory',
     'settings.notWritable', 'settings.createFailed', 'settings.saved',

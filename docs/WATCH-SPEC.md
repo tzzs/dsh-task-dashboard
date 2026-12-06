@@ -159,8 +159,8 @@ Before a claim starts a session, Task Watch prepares a deterministic checkout.
   default is the existing DSH default workspace path
   (`<Documents>/deepseek-harness/default-workspace`), read from the Workspace
   registry, not a new directory invented by the plugin. The settings dialog
-  shows the default, the configured value, and the effective path, and can
-  restore the default.
+  shows the configured value and the effective path, offers the default as the
+  input placeholder with a one-click fill, and can restore the default.
 - The path is validated before it is stored: it must be absolute, a directory,
   writable, and free of control characters. A missing directory is reported and
   can be created explicitly; a file, a relative path, or a denied write is an
