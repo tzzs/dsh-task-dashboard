@@ -163,6 +163,24 @@ test('one failed repo does not hide another, and retry fetches only the failed r
   }
 })
 
+test('a repository that fails after a good load keeps its last good rows', async () => {
+  const h = harness()
+  const { service, cleanup } = await h.make()
+  try {
+    await addAndLoad(service)
+    assert.equal(service.snapshot().repos[0].issues.length, 2)
+    h.errors.set('tzzs/demo', 'network-timeout')
+    await service.refresh('tzzs/demo')
+    const repo = service.snapshot().repos[0]
+    assert.equal(repo.connection, 'error')
+    assert.equal(repo.error, 'network-timeout')
+    assert.equal(repo.issues.length, 2, 'rows from the last good load survive a later failure')
+    assert.equal(repo.prs.length, 1)
+  } finally {
+    await cleanup()
+  }
+})
+
 test('gh unavailability marks the source but still isolates a repo failure', async () => {
   const h = harness({ viewer: { ok: false, login: '', error: 'gh-auth' } })
   const { service, cleanup } = await h.make()

@@ -5,7 +5,7 @@ import { FakeResponse, eventFactory, fakeRequest, flush, header, tempDir, userMe
 
 const TEXT = '{"headline":"Host wired","progress":"Routes are live.","currentAction":"Serving.","risk":null,"nextStep":"Verify.","confidence":"high"}'
 
-test('the host plugin registers three routes, ingests live sessions, and forwards events', async () => {
+test('the host plugin registers every route, ingests live sessions, and forwards events', async () => {
   const { dir, cleanup } = await tempDir()
   const previousHome = process.env.DSH_HOME
   process.env.DSH_HOME = dir

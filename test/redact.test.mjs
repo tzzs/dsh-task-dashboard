@@ -66,3 +66,27 @@ test('truncation is Unicode aware and one-line cleaning collapses whitespace', (
   assert.equal(cleanText('a\n\n\nb', 20, { oneLine: true }), 'a b')
   assert.equal(cleanText('  hello  ', 20), 'hello')
 })
+
+test('every credential family the contract names is redacted, not only the common one', () => {
+  const SLACK = 'xoxb-' + '1234567890abcdef'
+  const AWS_ACCESS = 'AKIA' + 'EXAMPLEKEY123456'
+  const families = [
+    ['pk-' + 'abcdefghijklmnop', 'pk-abcdefghijklmnop'],
+    ['rk-' + 'abcdefghijklmnop', 'rk-abcdefghijklmnop'],
+    ['gho_' + 'abcdefghijklmnopqrstuvwxyz', 'gho_abcdefghijklmnopqrstuvwxyz'],
+    ['ghu_' + 'abcdefghijklmnopqrstuvwxyz', 'ghu_abcdefghijklmnopqrstuvwxyz'],
+    ['ghs_' + 'abcdefghijklmnopqrstuvwxyz', 'ghs_abcdefghijklmnopqrstuvwxyz'],
+    ['ghr_' + 'abcdefghijklmnopqrstuvwxyz', 'ghr_abcdefghijklmnopqrstuvwxyz'],
+    [SLACK, SLACK],
+    [AWS_ACCESS, AWS_ACCESS],
+    ['secret=' + 'hunter2', 'hunter2'],
+    ['client_secret: ' + 'hunter2', 'hunter2'],
+  ]
+  for (const [text, secret] of families) {
+    assert.equal(redactSecrets(text).includes(secret), false, text)
+  }
+})
+
+test('control characters never reach a prompt or a card', () => {
+  assert.equal(redactSecrets('a' + '\u0000' + 'b' + '\u0007' + 'c'), 'abc')
+})
