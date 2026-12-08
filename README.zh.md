@@ -221,11 +221,12 @@ npm run package:check  # npm pack 的实际内容
 
 ## 文档
 
-- [架构](https://github.com/tzzs/dsh-task-dashboard/blob/main/docs/ARCHITECTURE.md)
-- [事件与接口契约](https://github.com/tzzs/dsh-task-dashboard/blob/main/docs/EVENT-CONTRACT.md)
-- [任务监听规格](https://github.com/tzzs/dsh-task-dashboard/blob/main/docs/WATCH-SPEC.md)
-- [真机验收](https://github.com/tzzs/dsh-task-dashboard/blob/main/docs/MANUAL-ACCEPTANCE.md)
-- [测试结果](https://github.com/tzzs/dsh-task-dashboard/blob/main/docs/TEST-RESULTS.md)
+架构与接口契约是可执行的，而不是写出来的：
+
+- 线上数据结构、状态原因与各项上限：`test/wire-contract.test.mjs`
+- 安全不变量：`scripts/check-invariants.mjs`
+- 各模块行为：每个 `lib/*.js` 文件开头的注释
+- 面向 agent 的仓库约定：[`AGENTS.md`](AGENTS.md)
 
 ## 已知限制
 

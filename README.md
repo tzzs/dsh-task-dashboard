@@ -278,11 +278,12 @@ The publish job needs a repository secret named `NPM_TOKEN` with publish access 
 
 ## Documentation
 
-- [Architecture](https://github.com/tzzs/dsh-task-dashboard/blob/main/docs/ARCHITECTURE.md)
-- [Event and wire contract](https://github.com/tzzs/dsh-task-dashboard/blob/main/docs/EVENT-CONTRACT.md)
-- [Task Watch spec](https://github.com/tzzs/dsh-task-dashboard/blob/main/docs/WATCH-SPEC.md)
-- [Manual acceptance](https://github.com/tzzs/dsh-task-dashboard/blob/main/docs/MANUAL-ACCEPTANCE.md)
-- [Test results](https://github.com/tzzs/dsh-task-dashboard/blob/main/docs/TEST-RESULTS.md)
+The architecture and the wire contract are executable, not written down:
+
+- Wire shape, state reasons, and bounds: `test/wire-contract.test.mjs`
+- Security invariants: `scripts/check-invariants.mjs`
+- Per-module behaviour: the leading comment of each `lib/*.js` file
+- Repo conventions for agents: [`AGENTS.md`](AGENTS.md)
 
 ## Known limits
 

@@ -28,7 +28,7 @@ test('every internal failure code maps to one UI category', () => {
   }
 })
 
-test('the category vocabulary is the six UI reasons, in a stable order', () => {
+test('the category vocabulary is the nine UI reasons, in a stable order', () => {
   assert.deepEqual(Array.from(FAILURE_CATEGORIES), [
     'host-disconnected', 'no-remote', 'repo-not-found', 'gh-permission',
     'gh-auth', 'gh-missing', 'timeout', 'rate-limited', 'unknown',

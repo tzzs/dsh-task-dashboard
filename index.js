@@ -2,8 +2,8 @@
  * Host half of the Task Dashboard bundle.
  *
  * The session event feed is reduced per session, the summary scheduler owns
- * one in-flight LM request per session, and three exact Web routes expose the
- * board. The plugin never appends to a session log: `session/event` is read
+ * one in-flight LM request per session, and the exact Web routes in
+ * `ROUTES` expose the board. The plugin never appends to a session log: `session/event` is read
  * only, so a plugin record can never make another reader's log invalid.
  */
 
