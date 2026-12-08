@@ -76,7 +76,9 @@ function codeLines(text) {
 const sources = runtimeRoots.flatMap((target) => collect(target))
 
 for (const file of sources) {
-  const relativePath = relative(root, join(root, file))
+  // `path.relative()` uses '\\' on Windows. The allowlist and the diagnostics
+  // are POSIX-style on every platform, so normalize only the comparison key.
+  const relativePath = relative(root, join(root, file)).split('\\').join('/')
   const text = readFileSync(join(root, file), 'utf8')
 
   for (const line of codeLines(text)) {
