@@ -56,13 +56,25 @@ test('state returns the version, generation time, and tasks', async () => {
   assert.equal(body.tasks[0].semanticSummary.headline, 'H')
 })
 
-test('a missing Connection service fails closed', async () => {
+test('a Host without a request-rejection helper serves the route', async () => {
+  // DSH 0.3.0 admits requests in the Web server (`webserver/authorize` plus
+  // `connection.authentication`) and no longer offers a per-request rejection
+  // helper, so the routes rely on that admission instead of refusing.
   const { routes } = setup({ getConnection: () => undefined })
-  for (const [handler, method] of [[routes.state, 'GET'], [routes.events, 'GET'], [routes.summary, 'POST']]) {
+  const cases = [
+    [routes.state, fakeRequest({ method: 'GET' })],
+    [routes.events, fakeRequest({ method: 'GET' })],
+    [routes.summary, fakeRequest({
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sessionId: 'session-alpha' }),
+    })],
+  ]
+  for (const [handler, request] of cases) {
     const res = new FakeResponse()
-    handler(fakeRequest({ method }), res)
+    handler(request, res)
     await flush()
-    assert.equal(res.statusCode, 503)
+    assert.equal(res.statusCode, 200)
   }
 })
 

@@ -199,7 +199,7 @@ The summary call has a 2000 token output cap. When the route advertises reasonin
 
 ## Data and security
 
-- Every route calls `connection.requestRejection`. Connection is a required dependency; a missing service returns 503.
+- The Host admits the request: the Web server resolves the route's default `required` policy and `connection.authentication` verifies the credential before a handler runs. A Host that still offers `connection.requestRejection` is asked directly.
 - Request bodies are capped at 16 KiB. Methods and content types are checked.
 - Tool arguments are cut to 160 characters, tool results to 240, assistant excerpts to 500. The model gets at most 8 recent key events and 12000 characters total.
 - Secrets are redacted before storage, before the prompt, and before the page. This covers private key blocks, Bearer values, JWTs, common API key prefixes, named token/secret assignments, and URL credentials.

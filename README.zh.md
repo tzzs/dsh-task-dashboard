@@ -148,7 +148,7 @@ Host 把每个会话归约成有界事实，然后调用 `ctx.llm.prepareCall`�
 
 ## 数据与安全
 
-- 每个路由先调用 `connection.requestRejection`。Connection 是必需依赖；缺失时返回 503。
+- 请求准入由 Host 负责：Web 服务器解析路由默认的 `required` 策略，`connection.authentication` 校验凭据后才进入 handler。若 Host 仍提供 `connection.requestRejection`，则直接询问它。
 - 请求体上限 16 KiB，检查方法和 content-type。
 - 工具参数截断到 160 字符，工具结果 240 字符，assistant 摘录 500 字符。模型最多收到最近 8 条关键事件和 12000 字符。
 - Secret 在存储前、进入 Prompt 前、到达页面前都会脱敏。覆盖私钥块、Bearer、JWT、常见 API Key 前缀、命名的 token/secret 赋值、URL 凭据。
