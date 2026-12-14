@@ -406,6 +406,80 @@ test('the picker footer stays in flow inside the popover border box', () => {
   assert.doesNotMatch(foot, /margin[^;]*:\s*-/);
 });
 
+function mediaBlock(query, marker) {
+  const blocks = [];
+  let from = 0;
+  while (true) {
+    const start = CSS.indexOf(`@media (${query})`, from);
+    if (start < 0) break;
+    const open = CSS.indexOf('{', start);
+    let depth = 0;
+    let end = -1;
+    for (let i = open; i < CSS.length; i += 1) {
+      if (CSS[i] === '{') depth += 1;
+      else if (CSS[i] === '}' && --depth === 0) { end = i; break; }
+    }
+    if (end < 0) break;
+    blocks.push(CSS.slice(open + 1, end));
+    from = end + 1;
+  }
+  if (marker === undefined) return blocks.join('\n');
+  return blocks.find((block) => block.includes(marker)) || '';
+}
+
+test('the board list stacks into blocks at narrow widths', () => {
+  const stack = mediaBlock('max-width:640px', '.tb-boardList');
+  assert.ok(stack, 'a 640px block restyles the board list');
+  assert.match(stack, /\.tb-boardList\{--tb-min:0\}/);
+  assert.match(stack, /\.tb-boardList \.tb-thead\{display:none\}/);
+  assert.match(stack, /\.tb-boardList \.tb-listRow\{[^}]*display:grid/);
+  assert.match(stack, /\.tb-boardList \.tb-listRow\{[^}]*grid-template-columns:16px minmax\(0,1fr\) auto/);
+  assert.match(stack, /\.tb-boardList \.tb-listDot\{grid-area:dot/);
+  assert.match(stack, /\.tb-boardList \.tb-colTitle\{grid-area:title/);
+  assert.match(stack, /\.tb-boardList \.tb-colSource\{grid-area:source/);
+  assert.match(stack, /\.tb-boardList \.tb-colState\{grid-area:state/);
+  assert.match(stack, /\.tb-boardList \.tb-colTime\{grid-area:time[^}]*text-align:right/);
+  assert.match(stack, /\.tb-boardList \.tb-listSummary\{[^}]*display:-webkit-box[^}]*-webkit-line-clamp:2/);
+  assert.match(stack, /\.tb-boardList \.tb-td\{min-width:0;padding:0;overflow:visible\}/);
+  assert.match(stack, /\.tb-boardList \.tb-rowTitle,\.tb-boardList \.tb-rowContextText\{[^}]*-webkit-line-clamp:2/);
+  assert.match(stack, /\.tb-boardList \.tb-rowTitle,\.tb-boardList \.tb-rowContextText\{[^}]*white-space:normal/);
+});
+
+test('the narrowest text wraps instead of clipping to one line', () => {
+  const wrap = mediaBlock('max-width:480px');
+  assert.ok(wrap, 'a 480px block wraps secondary text');
+  assert.match(wrap, /\.tb-inProgress,\.tb-deterministic\{[^}]*display:-webkit-box/);
+  assert.match(wrap, /\.tb-inProgress,\.tb-deterministic\{[^}]*-webkit-line-clamp:2/);
+  assert.match(wrap, /\.tb-inProgress,\.tb-deterministic\{[^}]*-webkit-box-orient:vertical/);
+  assert.match(wrap, /\.tb-inProgress,\.tb-deterministic\{[^}]*white-space:normal/);
+  assert.match(wrap, /\.tb-inProgress,\.tb-deterministic\{[^}]*overflow-wrap:anywhere/);
+  assert.match(wrap, /\.tb-metaPath\{[^}]*white-space:normal/);
+  assert.match(wrap, /\.tb-metaPath\{[^}]*overflow-wrap:anywhere/);
+  assert.match(wrap, /\.tb-metaPath\{[^}]*direction:ltr/);
+  assert.match(wrap, /\.tb-metaPath\{[^}]*text-align:left/);
+});
+
+test('the board keeps one column and the wide page is capped', () => {
+  const column = mediaBlock('max-width:760px', '.tb-board{grid-template-columns:1fr');
+  assert.ok(column, 'the 760px block still collapses the board');
+  assert.match(column, /\.tb-board\{grid-template-columns:1fr;overflow-x:visible\}/);
+  assert.match(column, /\.tb-columnBody\{max-height:none\}/);
+  assert.match(column, /\.tb-metaPath\{direction:ltr\}/);
+
+  const cap = mediaBlock('min-width:1800px');
+  assert.ok(cap, 'a 1800px block caps the page');
+  assert.match(cap, /\.tb-page\{max-width:1800px;margin-inline:auto\}/);
+});
+
+test('the title keeps a touch-sized target and wide tables show their scrollbar', () => {
+  assert.match(cssRule('.tb-title'), /min-height:24px/);
+  for (const selector of ['.tb-board', '.tb-table']) {
+    assert.match(cssRule(selector), /scrollbar-width:thin/, `${selector} asks for a thin scrollbar`);
+    assert.match(CSS, new RegExp(`${selector.replace('.', '\\.')}::-webkit-scrollbar\\{height:8px\\}`));
+    assert.match(CSS, new RegExp(`${selector.replace('.', '\\.')}::-webkit-scrollbar-thumb\\{background:var\\(--dsw-alias-border-l2\\);border-radius:999px\\}`));
+  }
+});
+
 test('both locales name every board state and summary status', () => {
   for (const dictionary of [zh, en]) {
     for (const state of STATE_ORDER) assert.equal(typeof dictionary['state.' + state], 'string')
