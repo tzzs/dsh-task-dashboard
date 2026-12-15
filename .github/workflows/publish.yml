@@ -93,4 +93,4 @@ jobs:
         if: steps.published.outputs.already != 'true'
         env:
           NODE_AUTH_TOKEN: ''
-        run: npm publish --access public --loglevel verbose
+        run: npm publish --access public
