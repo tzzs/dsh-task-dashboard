@@ -38,10 +38,14 @@ jobs:
       # `${NODE_AUTH_TOKEN}`, and with no token secret that leaves npm trying to
       # expand an undefined variable. Trusted publishing authenticates over OIDC
       # instead, and npm already defaults to registry.npmjs.org.
+      # registry-url makes setup-node write the registry auth line npm's
+      # trusted-publishing OIDC exchange expects; with no NODE_AUTH_TOKEN in
+      # the environment npm CLI falls through to the OIDC exchange instead.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
+          registry-url: 'https://registry.npmjs.org'
       - name: Install
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Check
