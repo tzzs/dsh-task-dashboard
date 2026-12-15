@@ -75,6 +75,12 @@ jobs:
       # OIDC and npm attaches provenance automatically for a public package from
       # a public repository. The trusted publisher is registered on npm for
       # exactly this file — renaming it breaks publishing.
+      # setup-node exports NODE_AUTH_TOKEN (the Actions token) for the
+      # registry-url auth line. Left in place, npm CLI sends that token to the
+      # registry and the PUT is refused. Empty it so the CLI falls through to
+      # the trusted-publishing OIDC exchange.
       - name: Publish
         if: steps.published.outputs.already != 'true'
+        env:
+          NODE_AUTH_TOKEN: ''
         run: npm publish --access public
