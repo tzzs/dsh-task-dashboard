@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here. Release Please updates this file.
 
+## [1.1.0](https://github.com/tzzs/dsh-task-dashboard/compare/v1.0.0...v1.1.0) (2026-12-15)
+
+
+### Features
+
+* **client:** polish project picker selection states and keyboard close ([#30](https://github.com/tzzs/dsh-task-dashboard/issues/30)) ([7a6434e](https://github.com/tzzs/dsh-task-dashboard/commit/7a6434e899382d05f2a8f2e13fdbceeb8b27e67c))
+* **settings:** replace the fixed panel with a modal dialog ([#29](https://github.com/tzzs/dsh-task-dashboard/issues/29)) ([1c1a71d](https://github.com/tzzs/dsh-task-dashboard/commit/1c1a71d44025bc7241907de2ee86a057609dbadb))
+
+
+### Bug Fixes
+
+* **host:** admit requests under DSH 0.3.0 and make the narrow layout readable ([#33](https://github.com/tzzs/dsh-task-dashboard/issues/33)) ([835a616](https://github.com/tzzs/dsh-task-dashboard/commit/835a6163e2d8f5b8aff520bddb9dab89a2c92c1b))
+
 ## [1.0.0](https://github.com/tzzs/dsh-task-board/compare/v0.4.0...v1.0.0) (2026-12-03)
 
 
