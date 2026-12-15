@@ -71,6 +71,12 @@ jobs:
           else
             echo "already=false" >> "$GITHUB_OUTPUT"
           fi
+      # Trusted publishing needs an npm CLI new enough to exchange the Actions
+      # OIDC token (npm >= 11.5.1). Node 22 bundles npm 10.9.x, which never
+      # attempts the exchange and fails with ENEEDAUTH, so upgrade first.
+      - name: Upgrade npm for trusted publishing
+        if: steps.published.outputs.already != 'true'
+        run: npm install -g npm@latest
       # No token and no --provenance flag: trusted publishing authenticates by
       # OIDC and npm attaches provenance automatically for a public package from
       # a public repository. The trusted publisher is registered on npm for
