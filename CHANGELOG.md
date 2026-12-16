@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. Release Please updates this file.
 
+## [1.1.1](https://github.com/tzzs/dsh-task-dashboard/compare/v1.1.0...v1.1.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **ci:** configure the npm registry for trusted publishing ([#36](https://github.com/tzzs/dsh-task-dashboard/issues/36)) ([8cd60b4](https://github.com/tzzs/dsh-task-dashboard/commit/8cd60b44ebc603bb280d49af9d3a731c88fb9e73))
+* **ci:** empty NODE_AUTH_TOKEN so npm uses trusted publishing ([#37](https://github.com/tzzs/dsh-task-dashboard/issues/37)) ([bd0c5d1](https://github.com/tzzs/dsh-task-dashboard/commit/bd0c5d1233a8dfd0399f1b96ca5ed9a40f0cc875))
+* **ci:** upgrade npm before trusted publishing ([#34](https://github.com/tzzs/dsh-task-dashboard/issues/34)) ([4d3a6d1](https://github.com/tzzs/dsh-task-dashboard/commit/4d3a6d1f282337102ef75a226f632691e73cb0ee))
+* **client:** let the focus-within container draw the only focus ring ([#41](https://github.com/tzzs/dsh-task-dashboard/issues/41)) ([9d2068a](https://github.com/tzzs/dsh-task-dashboard/commit/9d2068afab7be37bc43671fefee379a997fa8256))
+* **client:** stack the watch tables at narrow widths ([#42](https://github.com/tzzs/dsh-task-dashboard/issues/42)) ([ea7761a](https://github.com/tzzs/dsh-task-dashboard/commit/ea7761a13db1876f217a1c2b9fca91d766abc304))
+
 ## [1.1.0](https://github.com/tzzs/dsh-task-dashboard/compare/v1.0.0...v1.1.0) (2026-12-15)
 
 
