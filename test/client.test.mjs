@@ -294,6 +294,20 @@ function cssRule(selector) {
   return CSS.slice(start + selector.length + 1, end)
 }
 
+function cssRuleBody(selector) {
+  for (const [, selectors, body] of CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (selectors.split(',').map((part) => part.trim()).includes(selector)) return body
+  }
+  return ''
+}
+
+test('boxed inputs defer the focus ring to their focus-within container', () => {
+  for (const container of ['.tb-search', '.tb-watchSearch', '.tb-pathField', '.tb-popoverSearch']) {
+    assert.match(cssRule(`${container}:focus-within`), /box-shadow:/, `${container} draws the only ring`)
+    assert.match(cssRuleBody(`${container} input:focus-visible`), /outline:\s*0/, `${container} input suppresses its own outline`)
+  }
+})
+
 test('spacing tokens keep cards content-sized with flow actions and full bottom padding', () => {
   const page = cssRule('.tb-page')
   assert.match(page, /--tb-space-1:\s*4px/)

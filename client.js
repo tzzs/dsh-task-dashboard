@@ -3838,6 +3838,7 @@ window.__ModuleLoader__.load({
 .tb-popoverSearch input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}
 .tb-popoverSearch input::placeholder{color:var(--dsw-alias-label-tertiary)}
 .tb-popoverSearch input:focus-visible{outline:0}
+.tb-search input:focus-visible,.tb-watchSearch input:focus-visible,.tb-pathField input:focus-visible{outline:0}
 .tb-popoverClose{width:28px;height:28px;flex:0 0 auto}
 .tb-popoverFoot{display:flex;align-items:center;justify-content:flex-end;gap:var(--tb-space-2);padding:var(--tb-space-2) var(--tb-space-3);border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
 .tb-pickerPop .tb-popoverFoot{background:transparent}
