@@ -4097,6 +4097,12 @@ a.tb-rowTitle:hover{text-decoration:underline;text-underline-offset:2px}
 .tb-boardList .tb-listSummary{grid-area:summary;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow-wrap:anywhere}
 .tb-boardList .tb-rowContext{white-space:normal}
 .tb-boardList .tb-rowTitle,.tb-boardList .tb-rowContextText{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow-wrap:anywhere}
+.tb-watchTable{--tb-min:0}
+.tb-watchTable .tb-thead{display:none}
+.tb-watchTable .tb-trow{display:flex;flex-wrap:wrap;align-items:center;gap:var(--tb-space-1) var(--tb-space-2);min-width:0;padding:var(--tb-space-2) var(--tb-space-3)}
+.tb-watchTable .tb-td{min-width:0;padding:0;overflow:visible}
+.tb-watchTable .tb-colTitle{flex:1 1 100%}
+.tb-watchTable .tb-colAction{margin-left:auto}
 }
 @media (max-width:480px){
 .tb-inProgress,.tb-deterministic{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow-wrap:anywhere}

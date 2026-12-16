@@ -459,6 +459,18 @@ test('the board list stacks into blocks at narrow widths', () => {
   assert.match(stack, /\.tb-boardList \.tb-rowTitle,\.tb-boardList \.tb-rowContextText\{[^}]*white-space:normal/);
 });
 
+test('the watch tables stack into wrapping rows at narrow widths', () => {
+  const stack = mediaBlock('max-width:640px', '.tb-watchTable');
+  assert.ok(stack, 'a 640px block restyles the watch tables');
+  assert.match(stack, /\.tb-watchTable\{--tb-min:0\}/);
+  assert.match(stack, /\.tb-watchTable \.tb-thead\{display:none\}/);
+  assert.match(stack, /\.tb-watchTable \.tb-trow\{[^}]*display:flex/);
+  assert.match(stack, /\.tb-watchTable \.tb-trow\{[^}]*flex-wrap:wrap/);
+  assert.match(stack, /\.tb-watchTable \.tb-td\{min-width:0;padding:0;overflow:visible\}/);
+  assert.match(stack, /\.tb-watchTable \.tb-colTitle\{flex:1 1 100%\}/);
+  assert.match(stack, /\.tb-watchTable \.tb-colAction\{[^}]*margin-left:auto/);
+});
+
 test('the narrowest text wraps instead of clipping to one line', () => {
   const wrap = mediaBlock('max-width:480px');
   assert.ok(wrap, 'a 480px block wraps secondary text');
