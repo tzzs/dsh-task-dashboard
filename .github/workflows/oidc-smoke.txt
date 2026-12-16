@@ -1,2 +1,0 @@
-OIDC trusted publishing smoke test: the publish job must authenticate
-without a token. Delete this file once the configuration is validated.
