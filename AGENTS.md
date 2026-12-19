@@ -17,7 +17,7 @@ Plain ESM, no runtime dependencies, Node >= 20.
 - `turn/end` does not settle jobs. A settlement may arrive later, and a job without one is never complete. No completion percentage is ever computed.
 - A summary failure keeps the previous summary visible. A rule-built summary never substitutes for an LM one.
 - The plugin reads session logs and never appends to them.
-- Task Watch reads GitHub through `gh` only. No merge path may exist anywhere; `scripts/check-invariants.mjs` fails the build if one appears.
+- For the checked Task Watch command and GitHub access boundaries, see `scripts/check-invariants.mjs`.
 - GitHub's GraphQL budget is shared. A low budget waits for the reset instead of retrying into a secondary limit.
 - State is conveyed by text plus a glyph, never by colour alone.
 
