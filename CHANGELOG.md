@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. Release Please updates this file.
 
+## [1.1.2](https://github.com/tzzs/dsh-task-dashboard/compare/v1.1.1...v1.1.2) (2026-12-19)
+
+
+### Bug Fixes
+
+* discover dashboard tests on Node 20 ([#44](https://github.com/tzzs/dsh-task-dashboard/issues/44)) ([cbf4c12](https://github.com/tzzs/dsh-task-dashboard/commit/cbf4c12bb136757420026186e84802833a304447))
+
 ## [1.1.1](https://github.com/tzzs/dsh-task-dashboard/compare/v1.1.0...v1.1.1) (2026-12-16)
 
 
